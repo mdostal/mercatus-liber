@@ -232,7 +232,11 @@ export async function startCheckoutAction(formData: FormData): Promise<void> {
 
   const customerId = await getOrCreateCustomerId(demoSlug);
   const couponCode = await readCouponCode(demoSlug);
-  const { checkout } = await getServicesForDemo(demoSlug);
+  const { checkout, confirmSandboxPayment } = await getServicesForDemo(demoSlug);
+  // The sandbox never reports an expired session, so unpaid demo orders would hold
+  // stock forever. Release anything left unpaid for an hour (Stripe's own expiry
+  // handles this when a real key is set).
+  if (confirmSandboxPayment) await checkout.expireUnpaidOrders({ olderThanMinutes: 60 });
   // Stripe requires an absolute successUrl/cancelUrl, not a relative path --
   // resolveAppOrigin() (see this file's top) is this app's own "public
   // origin" resolution, reused here rather than re-hardcoding localhost.
