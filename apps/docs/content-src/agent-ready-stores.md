@@ -25,9 +25,9 @@ On the shared demo these live under each store, e.g. `/demo/print-shop/mcp`.
 |---|---|
 | `get_store_info` | What the store sells, where it ships, policies, notes for buyers, how checkout works |
 | `search_products` | Search by words, or list products |
-| `get_product` | One product: description, images, options, every variant's `skuId`, price and availability |
+| `get_product` | One product: description, images, each option's values, and variants with `skuId`, price and availability. Big products return 50 variants at a time; `options` (e.g. `{"color":"Black","size":"M"}`) narrows to the one the buyer wants |
 | `add_to_cart` | Add a variant; starts a cart when there's no `cartId` |
-| `get_cart`, `update_cart_item`, `remove_cart_item` | Read and edit the cart |
+| `get_cart`, `update_cart_item`, `remove_cart_item` | Read and edit the cart. With `previewCheckout`, the subtotal is what checkout charges and `savings` says how much of the sale it already includes |
 | `start_checkout` | Creates the order and returns the store's checkout link for the buyer |
 | `get_order_status` | Status and items of an order, with the order id and the checkout email |
 

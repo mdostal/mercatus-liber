@@ -135,7 +135,12 @@ export interface AgentProduct {
   url: string;
   images: { url: string; alt: string }[];
   options: string[];
+  /** Every value each option takes across the product's active variants. */
+  optionValues: Record<string, string[]>;
+  /** At most 50, filtered by the requested options. */
   variants: AgentVariant[];
+  /** Set when variants were cut short or nothing matched. */
+  note?: string;
 }
 
 export interface AgentVariant {
