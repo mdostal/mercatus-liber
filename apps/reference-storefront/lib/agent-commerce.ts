@@ -5,6 +5,7 @@ import {
   type AgentCommerceDeps,
   type ResolvedAgentAccess,
 } from "@mercatus-liber/agent-commerce";
+import { salePriceFor, type StoreApiPromotion } from "@mercatus-liber/store-api";
 import { DEMO_REGISTRY, listProductsForDemo, type DemoSlug } from "./demos";
 import { getServicesForDemo } from "./services";
 import { canonicalUrl } from "./site-url";
@@ -34,6 +35,12 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
 
   // One database holds several stores: a product belongs here only if it's in this store's catalog.
   let inStore: Promise<Set<string>> | null = null;
+  // Automatic (codeless) sales, so agents quote what checkout charges. Loaded once per request.
+  let promotions: Promise<StoreApiPromotion[]> | null = null;
+  const livePromotions = () =>
+    (promotions ??= services.promotions
+      .listPromotions({ demoSlug })
+      .then((list) => list.map(({ demoSlug: _demoSlug, ...promotion }) => promotion as StoreApiPromotion)));
   const storeProductIds = () => (inStore ??= listProductsForDemo(services.catalog, demoSlug).then((products) => new Set(products.map((product) => product.id))));
 
   return {
@@ -62,6 +69,10 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
       getSku: (id) => services.catalog.getSku(id),
       listSkusByProduct: (productId) => services.catalog.listSkusByProduct(productId),
       isInStore: async (product) => (await storeProductIds()).has(product.id),
+      salePrice: async (sku) => {
+        const sale = salePriceFor(sku, await livePromotions(), new Date());
+        return sale ? { amount: sale.amount, currency: sku.price.currency } : null;
+      },
       availableUnits: async (skuId) => {
         const level = await services.inventory.getStock(skuId);
         return level ? level.onHand - level.reserved : null;

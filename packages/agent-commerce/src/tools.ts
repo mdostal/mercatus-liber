@@ -184,10 +184,14 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
 
   const toVariant = async (sku: Sku): Promise<AgentVariant> => {
     const units = catalog.availableUnits ? await catalog.availableUnits(sku.id) : null;
+    const sale = catalog.salePrice ? await catalog.salePrice(sku) : null;
+    const onSale = sale !== null && sale.currency === sku.price.currency && sale.amount < sku.price.amount;
+    const pays = onSale ? sale : sku.price;
     return {
       skuId: sku.id,
       options: sku.identifyingAttributes,
-      price: { amount: sku.price.amount, currency: sku.price.currency, display: formatPrice(sku.price.amount, sku.price.currency) },
+      price: { amount: pays.amount, currency: pays.currency, display: formatPrice(pays.amount, pays.currency) },
+      ...(onSale ? { regularPrice: { amount: sku.price.amount, currency: sku.price.currency, display: formatPrice(sku.price.amount, sku.price.currency) } } : {}),
       available: sku.status === "active" && (units === null || units > 0),
       ...(units !== null ? { unitsLeft: Math.max(0, units) } : {}),
     };
@@ -235,14 +239,24 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
         };
       }),
     );
+    const money = (m: { amount: number; currency: string }) => ({ amount: m.amount, currency: m.currency, display: formatPrice(m.amount, m.currency) });
+    // What checkout will charge (automatic sales applied), when the store can say.
+    const preview = checkout.previewCheckout && found.items.length > 0 ? await checkout.previewCheckout({ cartId: found.id }).catch(() => null) : null;
+    if (preview) {
+      lines.forEach((line, index) => {
+        const priced = preview.items[index];
+        if (priced && priced.skuId === line.skuId) line.unitPrice = money(priced.unitAmount);
+      });
+    }
     const currency = lines.find((line) => line.unitPrice)?.unitPrice?.currency ?? store.currency;
-    const subtotal = lines.reduce((sum, line) => sum + (line.unitPrice?.amount ?? 0) * line.quantity, 0);
+    const subtotal = preview ? preview.total.amount : lines.reduce((sum, line) => sum + (line.unitPrice?.amount ?? 0) * line.quantity, 0);
     return {
       cartId: found.id,
       lines,
-      subtotal: { amount: subtotal, currency, display: formatPrice(subtotal, currency) },
+      ...(preview && preview.discountTotal.amount > 0 ? { discount: money(preview.discountTotal) } : {}),
+      subtotal: money({ amount: subtotal, currency: preview?.total.currency ?? currency }),
       cartUrl: urls.cart,
-      note: "Shipping and any discounts are worked out at checkout.",
+      note: preview ? "Shipping is added at checkout." : "Shipping and any discounts are worked out at checkout.",
     };
   };
 

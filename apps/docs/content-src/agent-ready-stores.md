@@ -74,6 +74,12 @@ Each store describes itself and can add its own tools:
 - `store.policies`: shipping, returns and contact text, in the store's own words.
 - `store.notes`: short, true things an agent should tell a buyer, e.g. "3D-printed items start
   printing Dec 1." They appear in `get_store_info`, `llms.txt` and the server's instructions.
+- `catalog.salePrice(sku)`: the price a shopper pays now without a code, so agents quote sale
+  prices (with the regular price beside them) instead of list prices.
+- `checkout.previewCheckout`: when given, cart totals come from checkout's own pricing, so the
+  agent's subtotal matches what checkout charges.
+- `catalog.availableUnits(skuId)`: units in stock, or `null` for made-to-order items, which then
+  never read as sold out.
 - `extraTools`: the store's own shopper-safe tools (an engraving preview, a made-to-order queue
   date). They're public like the rest, and a name that clashes with a built-in tool is refused.
 

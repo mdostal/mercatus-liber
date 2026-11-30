@@ -35,7 +35,7 @@ export function isPromotionLive(promotion: StoreApiPromotion, now: Date): boolea
  * result of the live, automatic (codeless) product promotions targeting it.
  * Coded promotions are excluded, since the shopper doesn't get them by default.
  */
-function salePriceFor(sku: Sku, promotions: StoreApiPromotion[], now: Date): { amount: number; id: string } | null {
+export function salePriceFor(sku: Sku, promotions: StoreApiPromotion[], now: Date): { amount: number; id: string } | null {
   let best: { amount: number; id: string } | null = null;
   for (const promotion of promotions) {
     if (promotion.code !== null || promotion.scope !== "product" || !promotion.targetSkuIds.includes(sku.id) || !isPromotionLive(promotion, now)) continue;
