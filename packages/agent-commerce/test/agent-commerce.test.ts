@@ -134,13 +134,21 @@ describe("shopper tools", () => {
     expect(result.checkoutUrl).toBe(`https://pay.example/order-${cart.cartId}`);
     expect(built.startCheckout).toHaveBeenCalledWith(
       expect.objectContaining({
-        idempotencyKey: cart.cartId,
+        idempotencyKey: expect.stringMatching(new RegExp(`^${cart.cartId}:`)),
         successUrl: "https://shop.example/order/confirmed",
         cancelUrl: "https://shop.example/cart",
         collectAddress: { allowedCountries: ["US"] },
       }),
     );
     expect(built.deps.checkout.expireUnpaidOrders).toHaveBeenCalledWith({ olderThanMinutes: 60 });
+
+    // Same cart, same contents: same key. A changed cart gets a new key, so a new order and link.
+    const keyOf = (call: number) => (built.startCheckout.mock.calls[call]![0] as { idempotencyKey: string }).idempotencyKey;
+    await tools.start_checkout!({ cartId: cart.cartId, email: "ada@example.com" });
+    expect(keyOf(1)).toBe(keyOf(0));
+    await tools.update_cart_item!({ cartId: cart.cartId, skuId: "s1", quantity: 3 });
+    await tools.start_checkout!({ cartId: cart.cartId, email: "ada@example.com" });
+    expect(keyOf(2)).not.toBe(keyOf(0));
     await expect(tools.start_checkout!({ cartId: cart.cartId, email: "nope" })).rejects.toThrow(/email/);
 
     built.startCheckout.mockResolvedValueOnce({ order: { id: "o-rel", status: "pending_payment" }, redirectUrl: "/demo/x/checkout/sandbox?session=1" });

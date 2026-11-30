@@ -142,6 +142,16 @@ export type AgentToolHandler = (input: Record<string, unknown>) => Promise<unkno
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** A checkout key for this cart's exact contents: same cart and contents, same key. */
+export function checkoutKey(cartId: string, parts: (string | number)[]): string {
+  let hash = 0x811c9dc5;
+  for (const char of parts.join("|")) {
+    hash ^= char.codePointAt(0)!;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${cartId}:${hash.toString(36)}`;
+}
+
 export function createAgentToolHandlers(deps: AgentCommerceDeps, access: ResolvedAgentAccess): Record<string, AgentToolHandler> {
   const { store, urls, catalog, search, cart, checkout } = deps;
   const shipsTo = store.shipsTo?.length ? store.shipsTo : ["US"];
@@ -344,8 +354,9 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
       const discountCode = typeof input.discountCode === "string" && input.discountCode.trim() ? input.discountCode.trim() : null;
       const { order, redirectUrl } = await checkout.startCheckout({
         cartId,
-        // The cart is the retry key: calling again for the same cart returns the same order and link.
-        idempotencyKey: cartId,
+        // Retrying the same cart returns the same order and link; a changed cart or code starts a new one,
+        // so the buyer never pays for an older version of the cart.
+        idempotencyKey: checkoutKey(cartId, [discountCode ?? "", ...found.items.map((item) => `${item.skuId}x${item.quantity}:${item.lineId ?? ""}`)]),
         // The checkout page collects the address, limited to where the store ships.
         shippingInfo: { name, email, address: "", ...(shipsTo.length === 1 ? { countryCode: shipsTo[0] } : {}) },
         successUrl: urls.checkoutSuccess,

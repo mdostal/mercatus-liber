@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { checkoutKey } from "@mercatus-liber/agent-commerce";
 import { MANUAL_FULFILLMENT_PROVIDER } from "@mercatus-liber/fulfillment";
 import type { LabelRecordedPartiallyError } from "@mercatus-liber/shipping";
 import { revalidatePath } from "next/cache";
@@ -232,7 +233,9 @@ export async function startCheckoutAction(formData: FormData): Promise<void> {
 
   const customerId = await getOrCreateCustomerId(demoSlug);
   const couponCode = await readCouponCode(demoSlug);
-  const { checkout, confirmSandboxPayment } = await getServicesForDemo(demoSlug);
+  const { checkout, confirmSandboxPayment, cart } = await getServicesForDemo(demoSlug);
+  const cartLines = (await cart.getCart(cartId))?.items ?? [];
+  const idempotencyKey = checkoutKey(cartId, [couponCode ?? "", ...cartLines.map((item) => `${item.skuId}x${item.quantity}:${item.lineId ?? ""}:${item.customizationNote ?? ""}`)]);
   // The sandbox never reports an expired session, so unpaid demo orders would hold
   // stock forever. Release anything left unpaid for an hour (Stripe's own expiry
   // handles this when a real key is set).
@@ -243,10 +246,10 @@ export async function startCheckoutAction(formData: FormData): Promise<void> {
   const origin = resolveAppOrigin();
   const result = await checkout.startCheckout({
     cartId,
-    // A real deployment derives this from the authenticated shopper's session;
-    // the cart id is a reasonable idempotency anchor for this reference app
-    // since each cart only checks out once in this minimal demo flow.
-    idempotencyKey: cartId,
+    // A repeat click on the same cart reuses its order and payment page; a changed
+    // cart or coupon starts a fresh one, so the shopper never pays for an older
+    // version of the cart (keyed on the cart id alone, they would).
+    idempotencyKey,
     customerId,
     couponCode,
     // Structured fields added for dp-01 (epic 82). Judgment call, documented
