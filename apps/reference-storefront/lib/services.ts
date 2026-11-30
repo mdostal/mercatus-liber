@@ -307,6 +307,8 @@ export interface Services {
    * checkout page/route is never reached in that mode.
    */
   confirmSandboxPayment: ((sessionId: string) => Promise<void>) | null;
+  /** Whether carts and orders survive between requests: Postgres, or one long-running server. In memory on serverless (Vercel) they don't, since each request may hit a new instance. */
+  durableCarts: boolean;
   /**
    * The physical shipping-transaction subsystem (@mercatus-liber/shipping,
    * epic shipping-rate-and-labels) -- distinct from `fulfillment` above
@@ -1458,6 +1460,7 @@ async function buildServices(demoSlug: DemoSlug): Promise<Services> {
     shipping,
     media,
     confirmSandboxPayment: sandboxPayments ? sandboxPayments.confirmSandboxPayment.bind(sandboxPayments) : null,
+    durableCarts: (pgPool !== null && pgPool !== undefined) || !process.env.VERCEL,
     accountingSync,
   };
 }

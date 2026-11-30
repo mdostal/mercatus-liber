@@ -152,6 +152,9 @@ importers:
       '@mercatus-liber/advertising':
         specifier: workspace:*
         version: link:../../packages/advertising
+      '@mercatus-liber/agent-commerce':
+        specifier: workspace:*
+        version: link:../../packages/agent-commerce
       '@mercatus-liber/ai-interface':
         specifier: workspace:*
         version: link:../../packages/ai-interface
@@ -830,6 +833,25 @@ importers:
       '@mercatus-liber/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.5
+        version: 22.20.1
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@edge-runtime/vm@5.0.0)(@types/node@22.20.1)(jsdom@30.1.3)(vite@8.3.6(@types/node@22.20.1)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.0))
+
+  packages/agent-commerce:
+    dependencies:
+      '@mercatus-liber/core':
+        specifier: workspace:*
+        version: link:../core
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@4.6.7)
     devDependencies:
       '@types/node':
         specifier: ^22.7.5

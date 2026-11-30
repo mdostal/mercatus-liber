@@ -1,0 +1,33 @@
+{
+  "name": "@mercatus-liber/agent-commerce",
+  "version": "0.1.0",
+  "description": "Lets AI agents find, browse and buy from a store for the people they work for: a public shopper-only MCP endpoint, llms.txt and an MCP server card. On by default; a store turns it off with agentAccess: false or AGENT_ACCESS=off.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@mercatus-liber/core": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

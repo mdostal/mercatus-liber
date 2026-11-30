@@ -1,0 +1,255 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Product, Sku } from "@mercatus-liber/core";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  AGENT_TOOL_DEFINITIONS,
+  createAgentToolHandlers,
+  createRateLimiter,
+  handleAgentMcpRequest,
+  resolveAgentAccess,
+  storeLlmsTxt,
+  storeMcpServerCard,
+  type AgentCommerceDeps,
+  type ShopperOrder,
+} from "../src/index.js";
+
+const usd = (amount: number) => ({ amount, currency: "USD" });
+
+function product(id: string, slug: string, extra: Partial<Product> = {}): Product {
+  return { id, slug, title: `T ${slug}`, description: `D ${slug}`, identifyingAttributeKeys: ["size"], status: "active", ...extra } as Product;
+}
+function sku(id: string, productId: string, extra: Partial<Sku> = {}): Sku {
+  return { id, productId, identifyingAttributes: [{ key: "size", value: "M" }], price: usd(2500), status: "active", ...extra } as Sku;
+}
+
+function buildDeps() {
+  const products = [product("p1", "dad-cap"), product("p2", "draft-hat", { status: "draft" }), product("p3", "other-store-mug")];
+  const skus = [sku("s1", "p1"), sku("s2", "p2"), sku("s3", "p3"), sku("s4", "p1", { status: "archived" })];
+  const carts = new Map<string, { id: string; items: { skuId: string; quantity: number; priceSnapshot: { amount: number; currency: string } }[] }>();
+  const orders = new Map<string, ShopperOrder>();
+  let n = 0;
+  const startCheckout = vi.fn(async (input: Parameters<AgentCommerceDeps["checkout"]["startCheckout"]>[0]) => {
+    const order: ShopperOrder = {
+      id: `order-${input.cartId}`,
+      cartId: input.cartId,
+      status: "pending_payment",
+      items: carts.get(input.cartId)!.items.map((item) => ({ skuId: item.skuId, quantity: item.quantity })),
+      shippingInfo: { email: input.shippingInfo.email },
+    };
+    orders.set(order.id, order);
+    return { order, redirectUrl: `https://pay.example/${order.id}` };
+  });
+  const deps: AgentCommerceDeps = {
+    store: { name: "The Print Shop", description: "Embroidery and custom prints.", url: "https://shop.example", currency: "USD", shipsTo: ["US"], sandbox: true, policies: { returns: "30 days." } },
+    urls: {
+      product: (slug) => `https://shop.example/products/${slug}`,
+      cart: "https://shop.example/cart",
+      checkoutSuccess: "https://shop.example/order/confirmed",
+      checkoutCancel: "https://shop.example/cart",
+      mcp: "https://shop.example/mcp",
+    },
+    catalog: {
+      getProductBySlug: async (slug) => products.find((p) => p.slug === slug) ?? null,
+      getProduct: async (id) => products.find((p) => p.id === id) ?? null,
+      getSku: async (id) => skus.find((s) => s.id === id) ?? null,
+      listSkusByProduct: async (id) => skus.filter((s) => s.productId === id),
+      isInStore: async (p) => p.id !== "p3",
+      availableUnits: async (id) => (id === "s1" ? 7 : null),
+    },
+    search: { query: async () => products.map((p) => ({ id: p.id, title: p.title, description: p.description })) },
+    cart: {
+      createCart: async () => {
+        const cart = { id: `cart-${++n}`, items: [] };
+        carts.set(cart.id, cart);
+        return { id: cart.id };
+      },
+      getCart: async (id) => carts.get(id) ?? null,
+      addItem: async (cartId, skuId, quantity) => {
+        const cart = carts.get(cartId)!;
+        const line = cart.items.find((item) => item.skuId === skuId);
+        if (line) line.quantity += quantity;
+        else cart.items.push({ skuId, quantity, priceSnapshot: usd(2500) });
+      },
+      updateQuantity: async (cartId, skuId, quantity) => {
+        carts.get(cartId)!.items.find((item) => item.skuId === skuId)!.quantity = quantity;
+      },
+      removeItem: async (cartId, skuId) => {
+        const cart = carts.get(cartId)!;
+        cart.items = cart.items.filter((item) => item.skuId !== skuId);
+      },
+    },
+    checkout: { startCheckout, getOrder: async (id) => orders.get(id) ?? null, expireUnpaidOrders: vi.fn(async () => []) },
+    unpaidOrderMinutes: 60,
+  };
+  return { deps, startCheckout, orders };
+}
+
+describe("resolveAgentAccess", () => {
+  it("is on by default and off with false or AGENT_ACCESS=off", () => {
+    expect(resolveAgentAccess(undefined)).toMatchObject({ discovery: true, mcp: true, maxQuantityPerLine: 10 });
+    expect(resolveAgentAccess(false)).toMatchObject({ discovery: false, mcp: false });
+    expect(resolveAgentAccess({ mcp: false })).toMatchObject({ discovery: true, mcp: false });
+    expect(resolveAgentAccess({}, { AGENT_ACCESS: "OFF" })).toMatchObject({ discovery: false, mcp: false });
+  });
+});
+
+describe("shopper tools", () => {
+  let built: ReturnType<typeof buildDeps>;
+  let tools: ReturnType<typeof createAgentToolHandlers>;
+  beforeEach(() => {
+    built = buildDeps();
+    tools = createAgentToolHandlers(built.deps, resolveAgentAccess(undefined));
+  });
+
+  it("offers no admin tools", () => {
+    const names = AGENT_TOOL_DEFINITIONS.map((tool) => tool.name);
+    for (const admin of ["create_product", "update_product", "manage_cms_page", "adjust_inventory", "manage_line", "provider_catalog_bring_over"]) {
+      expect(names).not.toContain(admin);
+      expect(tools[admin]).toBeUndefined();
+    }
+  });
+
+  it("shows only active products from this store", async () => {
+    const found = (await tools.search_products!({})) as { results: { slug: string }[] };
+    expect(found.results.map((r) => r.slug)).toEqual(["dad-cap"]);
+    await expect(tools.get_product!({ slug: "draft-hat" })).rejects.toThrow(/No product/);
+    await expect(tools.get_product!({ slug: "other-store-mug" })).rejects.toThrow(/No product/);
+    const cap = (await tools.get_product!({ slug: "dad-cap" })) as { variants: { skuId: string; unitsLeft?: number; price: { display: string } }[] };
+    expect(cap.variants).toEqual([expect.objectContaining({ skuId: "s1", unitsLeft: 7, available: true, price: expect.objectContaining({ display: "$25.00" }) })]);
+  });
+
+  it("refuses SKUs that aren't for sale here and caps quantities", async () => {
+    await expect(tools.add_to_cart!({ skuId: "s3" })).rejects.toThrow(/No variant/);
+    await expect(tools.add_to_cart!({ skuId: "s4" })).rejects.toThrow(/No variant/);
+    await expect(tools.add_to_cart!({ skuId: "s1", quantity: 11 })).rejects.toThrow(/At most 10/);
+    const cart = (await tools.add_to_cart!({ skuId: "s1", quantity: 6 })) as { cartId: string };
+    await expect(tools.add_to_cart!({ cartId: cart.cartId, skuId: "s1", quantity: 5 })).rejects.toThrow(/At most 10/);
+  });
+
+  it("checks out with store-chosen URLs and the cart as the retry key", async () => {
+    const cart = (await tools.add_to_cart!({ skuId: "s1", quantity: 2 })) as { cartId: string; subtotal: { amount: number } };
+    expect(cart.subtotal.amount).toBe(5000);
+    const result = (await tools.start_checkout!({ cartId: cart.cartId, email: "ada@example.com" })) as { checkoutUrl: string };
+    expect(result.checkoutUrl).toBe(`https://pay.example/order-${cart.cartId}`);
+    expect(built.startCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        idempotencyKey: cart.cartId,
+        successUrl: "https://shop.example/order/confirmed",
+        cancelUrl: "https://shop.example/cart",
+        collectAddress: { allowedCountries: ["US"] },
+      }),
+    );
+    expect(built.deps.checkout.expireUnpaidOrders).toHaveBeenCalledWith({ olderThanMinutes: 60 });
+    await expect(tools.start_checkout!({ cartId: cart.cartId, email: "nope" })).rejects.toThrow(/email/);
+
+    built.startCheckout.mockResolvedValueOnce({ order: { id: "o-rel", status: "pending_payment" }, redirectUrl: "/demo/x/checkout/sandbox?session=1" });
+    const other = (await tools.add_to_cart!({ skuId: "s1" })) as { cartId: string };
+    const relative = (await tools.start_checkout!({ cartId: other.cartId, email: "ada@example.com" })) as { checkoutUrl: string };
+    expect(relative.checkoutUrl).toBe("https://shop.example/demo/x/checkout/sandbox?session=1");
+  });
+
+  it("shows an order only with the matching email, without personal details", async () => {
+    const cart = (await tools.add_to_cart!({ skuId: "s1" })) as { cartId: string };
+    const { orderId } = (await tools.start_checkout!({ cartId: cart.cartId, email: "Ada@Example.com" })) as { orderId: string };
+    await expect(tools.get_order_status!({ orderId, email: "eve@example.com" })).rejects.toThrow("No order with that id and email.");
+    await expect(tools.get_order_status!({ orderId: "missing", email: "ada@example.com" })).rejects.toThrow("No order with that id and email.");
+    const status = await tools.get_order_status!({ orderId, email: "ada@example.com" });
+    expect(status).toEqual({ orderId, status: "pending_payment", items: [{ skuId: "s1", quantity: 1 }] });
+  });
+});
+
+describe("MCP over HTTP", () => {
+  const endpoint = "https://shop.example/mcp";
+
+  function clientFor(deps: AgentCommerceDeps, options: Parameters<typeof handleAgentMcpRequest>[2] = {}) {
+    const fetchImpl = async (input: string | URL | Request, init?: RequestInit) => handleAgentMcpRequest(new Request(input, init), deps, options);
+    return new Client({ name: "test-agent", version: "1.0.0" }, { capabilities: {} }).connect(
+      new StreamableHTTPClientTransport(new URL(endpoint), { fetch: fetchImpl as typeof fetch }),
+    );
+  }
+
+  it("lets an agent find a product, fill a cart and get a checkout link", async () => {
+    const { deps } = buildDeps();
+    const client = new Client({ name: "test-agent", version: "1.0.0" }, { capabilities: {} });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(endpoint), {
+        fetch: (async (input: string | URL | Request, init?: RequestInit) => handleAgentMcpRequest(new Request(input, init), deps)) as typeof fetch,
+      }),
+    );
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual(AGENT_TOOL_DEFINITIONS.map((tool) => tool.name));
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError).toBeFalsy();
+      return JSON.parse((result.content as { text: string }[])[0]!.text);
+    };
+    const found = await call("search_products", { query: "cap" });
+    const cap = await call("get_product", { slug: found.results[0].slug });
+    const cart = await call("add_to_cart", { skuId: cap.variants[0].skuId, quantity: 1 });
+    const checkout = await call("start_checkout", { cartId: cart.cartId, email: "ada@example.com" });
+    expect(checkout.checkoutUrl).toMatch(/^https:\/\/pay\.example\//);
+    await client.close();
+  });
+
+  it("returns a fixable error to the agent for bad input", async () => {
+    const { deps } = buildDeps();
+    const client = new Client({ name: "test-agent", version: "1.0.0" }, { capabilities: {} });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(endpoint), {
+        fetch: (async (input: string | URL | Request, init?: RequestInit) => handleAgentMcpRequest(new Request(input, init), deps)) as typeof fetch,
+      }),
+    );
+    const result = await client.callTool({ name: "get_product", arguments: { slug: "nope" } });
+    expect(result.isError).toBe(true);
+    expect((result.content as { text: string }[])[0]!.text).toMatch(/No product "nope"/);
+    await client.close();
+  });
+
+  it("is off with AGENT_ACCESS=off and rate-limited when asked", async () => {
+    const { deps } = buildDeps();
+    await expect(clientFor(deps, { env: { AGENT_ACCESS: "off" } })).rejects.toThrow();
+    const off = await handleAgentMcpRequest(new Request(endpoint, { method: "POST", body: "{}" }), deps, { agentAccess: false });
+    expect(off.status).toBe(404);
+
+    const allow = createRateLimiter({ perMinute: 1, now: () => 0 });
+    const first = await handleAgentMcpRequest(new Request(endpoint, { method: "OPTIONS" }), deps, { allow });
+    expect(first.status).toBe(204);
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
+    const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+    expect((await handleAgentMcpRequest(new Request(endpoint, { method: "POST", body, headers }), deps, { allow })).status).not.toBe(429);
+    expect((await handleAgentMcpRequest(new Request(endpoint, { method: "POST", body, headers }), deps, { allow })).status).toBe(429);
+  });
+});
+
+describe("a store that can't hold carts", () => {
+  it("offers browsing only, over MCP and in llms.txt", async () => {
+    const { deps } = buildDeps();
+    const browseOnly = { ...deps, canShop: false };
+    const tools = createAgentToolHandlers(browseOnly, resolveAgentAccess(undefined));
+    expect(Object.keys(tools).sort()).toEqual(["get_product", "get_store_info", "search_products"]);
+    expect(((await tools.get_store_info!({})) as { checkout: string }).checkout).toMatch(/browse/);
+    const client = new Client({ name: "test-agent", version: "1.0.0" }, { capabilities: {} });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("https://shop.example/mcp"), {
+        fetch: (async (input: string | URL | Request, init?: RequestInit) => handleAgentMcpRequest(new Request(input, init), browseOnly)) as typeof fetch,
+      }),
+    );
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["get_store_info", "search_products", "get_product"]);
+    await client.close();
+    expect(storeLlmsTxt(deps.store, deps.urls, { canShop: false })).not.toContain("add_to_cart");
+  });
+});
+
+describe("discovery", () => {
+  it("writes llms.txt and a server card that point at the endpoint", () => {
+    const { deps } = buildDeps();
+    const text = storeLlmsTxt(deps.store, deps.urls, { categories: [{ name: "Hats", url: "https://shop.example/category/hats" }] });
+    expect(text).toContain("# The Print Shop");
+    expect(text).toContain("MCP endpoint (Streamable HTTP, no sign-in): https://shop.example/mcp");
+    expect(text).toContain("- [Hats](https://shop.example/category/hats)");
+    expect(text).toContain("test mode");
+    const card = storeMcpServerCard(deps.store, deps.urls);
+    expect(card).toMatchObject({ remotes: [{ type: "streamable-http", url: "https://shop.example/mcp" }], authentication: { required: false } });
+  });
+});
