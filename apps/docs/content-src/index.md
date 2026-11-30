@@ -7,7 +7,8 @@ Mercatus Liber," but "how Mercatus Liber actually works, and how to run one."
 
 ## Start here
 
-- **[What's new](/whats-new)**: what shipped in the latest release, v0.58.0.
+- **[What's new](/whats-new)**: what shipped in the latest release, v0.58.0, and since.
+- **[Agent-ready stores](/agent-ready-stores)**: how AI agents find, browse and buy from every store, and how to turn it off.
 - **[Getting started](/getting-started)** — the fastest way in: run one of the three live demo
   storefronts already seeded in this repo, or provision your own store with the `create-store`
   CLI.

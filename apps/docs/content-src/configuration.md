@@ -123,6 +123,14 @@ keys to get real behavior instead of a local stand-in.
   `NEXT_PUBLIC_DOCS_URL`'s decorative placeholder, canonical tags need to actually resolve in
   local dev too, so unset falls back to `http://localhost:3000` rather than a placeholder.
 
+## Agent access
+
+Every store is agent-ready by default ([Agent-ready stores](/agent-ready-stores)).
+
+- `AGENT_ACCESS` (optional): `off` (or `false`, `0`, `no`, `disabled`) turns off the store's
+  public MCP endpoint, `llms.txt` and MCP Server Card. Unset means on. On Vercel, redeploy for a
+  change to apply.
+
 ## Keep-alive job (GitHub Actions)
 free-tier-resilience-and-keepalive epic (fr-03): `.github/workflows/keepalive.yml` runs daily
 (06:00 UTC cron, plus manual `workflow_dispatch`) to ping — and, if needed, attempt a real

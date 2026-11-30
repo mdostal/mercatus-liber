@@ -1,6 +1,6 @@
 import { AGENT_SERVER_NAME } from "./mcp.js";
 import { agentToolDefinitions } from "./tools.js";
-import type { StoreProfile, StoreUrls } from "./types.js";
+import type { AgentExtraTool, StoreProfile, StoreUrls } from "./types.js";
 
 /**
  * llms.txt for one store (https://llmstxt.org): what it sells, its policies, and how an
@@ -9,16 +9,17 @@ import type { StoreProfile, StoreUrls } from "./types.js";
 export function storeLlmsTxt(
   store: StoreProfile,
   urls: Pick<StoreUrls, "mcp" | "cart">,
-  extra: { categories?: { name: string; url: string }[]; canShop?: boolean } = {},
+  extra: { categories?: { name: string; url: string }[]; canShop?: boolean; extraTools?: AgentExtraTool[] } = {},
 ): string {
   const canShop = extra.canShop !== false;
   const lines: string[] = [`# ${store.name}`, "", `> ${oneLine(store.description)}`, ""];
   if (store.sandbox) lines.push("This is a demo store in test mode. Checkout takes no real payment and nothing ships.", "");
+  if (store.notes?.length) lines.push("## Good to know", "", ...store.notes.map((note) => `- ${oneLine(note)}`), "");
   lines.push(
     "## Shop with an agent",
     "",
     `- MCP endpoint (Streamable HTTP, no sign-in): ${urls.mcp}`,
-    `- Tools: ${agentToolDefinitions(canShop).map((tool) => tool.name).join(", ")}`,
+    `- Tools: ${agentToolDefinitions(canShop, extra.extraTools).map((tool) => tool.name).join(", ")}`,
     canShop
       ? "- Flow: search_products, get_product, add_to_cart, then start_checkout with the buyer's email. It returns a checkout link the buyer opens to confirm the address and pay."
       : "- Flow: search_products and get_product, then send the buyer to the product's url to buy. Agent carts aren't available on this store yet.",
@@ -41,7 +42,11 @@ export function storeLlmsTxt(
 }
 
 /** An MCP Server Card (served at /.well-known/mcp.json), so agents can find the endpoint without connecting first. */
-export function storeMcpServerCard(store: StoreProfile, urls: Pick<StoreUrls, "mcp">, options: { canShop?: boolean } = {}): Record<string, unknown> {
+export function storeMcpServerCard(
+  store: StoreProfile,
+  urls: Pick<StoreUrls, "mcp">,
+  options: { canShop?: boolean; extraTools?: AgentExtraTool[] } = {},
+): Record<string, unknown> {
   const canShop = options.canShop !== false;
   return {
     name: AGENT_SERVER_NAME,
@@ -52,7 +57,7 @@ export function storeMcpServerCard(store: StoreProfile, urls: Pick<StoreUrls, "m
     remotes: [{ type: "streamable-http", url: urls.mcp }],
     authentication: { required: false },
     capabilities: { tools: { listChanged: false } },
-    tools: agentToolDefinitions(canShop).map((tool) => ({ name: tool.name, title: tool.title, description: tool.description })),
+    tools: agentToolDefinitions(canShop, options.extraTools).map((tool) => ({ name: tool.name, title: tool.title, description: tool.description })),
     commerce: { currency: store.currency, shipsTo: store.shipsTo ?? [], checkout: canShop ? "hosted-link" : "on-site", sandbox: store.sandbox === true },
   };
 }

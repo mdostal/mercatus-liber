@@ -15,6 +15,20 @@ same catalog re-skinned three times. Each has its own theme, its own catalog, an
 point) its own real persistence backend. As of epic 81's closeout, each also has its own
 independently deployed Vercel project and its own real URL.
 
+## Shop them with an agent
+
+Each store is agent-ready ([Agent-ready stores](/agent-ready-stores)). Point an MCP client
+(Streamable HTTP, no sign-in) at a store's endpoint:
+
+| Store | MCP endpoint | llms.txt | Agents can |
+|---|---|---|---|
+| The Print Shop | `https://commerce.mdostal.com/demo/print-shop/mcp` | [llms.txt](https://commerce.mdostal.com/demo/print-shop/llms.txt) | browse, cart, check out |
+| Northline Home Tech | `https://commerce.mdostal.com/demo/northline/mcp` | [llms.txt](https://commerce.mdostal.com/demo/northline/llms.txt) | browse, cart, check out |
+| Broadleaf & Co. | `https://commerce.mdostal.com/demo/broadleaf/mcp` | [llms.txt](https://commerce.mdostal.com/demo/broadleaf/llms.txt) | browse only (carts aren't durable on its backend yet) |
+
+They run in test mode, so checkout takes no real payment. The scheduled sample check calls the
+Print Shop and Northline endpoints every 6 hours.
+
 ## Each store, independently deployed
 
 Each store below is the exact same `apps/reference-storefront` codebase, deployed as its own

@@ -17,12 +17,12 @@ export function createShopperMcpServer(deps: AgentCommerceDeps, access: Resolved
     { name: AGENT_SERVER_NAME, title: deps.store.name, version: "1.0.0" },
     {
       capabilities: { tools: {} },
-      instructions: `${deps.canShop === false ? `You can browse ${deps.store.name} for the person you're helping: search and read product details, then send them to the product page to buy.` : `You can shop ${deps.store.name} for the person you're helping: search, read product details, build a cart and start checkout. Checkout returns a link the person opens to confirm the address and pay.`} Call get_store_info first.${deps.store.sandbox ? " This is a demo store in test mode: no real payment is taken." : ""}`,
+      instructions: `${deps.canShop === false ? `You can browse ${deps.store.name} for the person you're helping: search and read product details, then send them to the product page to buy.` : `You can shop ${deps.store.name} for the person you're helping: search, read product details, build a cart and start checkout. Checkout returns a link the person opens to confirm the address and pay.`} Call get_store_info first.${deps.store.notes?.length ? ` Tell the buyer: ${deps.store.notes.join(" ")}` : ""}${deps.store.sandbox ? " This is a demo store in test mode: no real payment is taken." : ""}`,
     },
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: agentToolDefinitions(deps.canShop !== false).map((tool) => ({
+    tools: agentToolDefinitions(deps.canShop !== false, deps.extraTools).map((tool) => ({
       name: tool.name,
       title: tool.title,
       description: tool.description,

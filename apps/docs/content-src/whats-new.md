@@ -3,6 +3,18 @@
 The latest release is **[v0.58.0](https://github.com/mdostal/mercatus-liber/releases/tag/v0.58.0)** (2026-11-23), the first tagged
 release. The full list is in the [CHANGELOG](https://github.com/mdostal/mercatus-liber/blob/master/CHANGELOG.md).
 
+## Since v0.58.0: agent-ready stores
+
+Every store is now agent-ready by default. AI agents can find a store, browse it, answer
+questions, fill a cart and hand the person a checkout link. Each store serves a public MCP
+endpoint with shopper tools only, plus `llms.txt` and an MCP Server Card. Turn it off with
+`AGENT_ACCESS=off`. Guide: [Agent-ready stores](/agent-ready-stores). Package:
+[agent-commerce](/packages/agent-commerce).
+
+Checkout also got safer for public use: a checkout key can't fetch another cart's order, and
+unpaid orders release their stock (`expireUnpaidOrders`). Package:
+[checkout-orders](/packages/checkout-orders).
+
 ## Scheduled lines and sale windows
 
 Products and SKUs take a sale window (`activeFrom`, `activeTo`), and cart and checkout refuse
