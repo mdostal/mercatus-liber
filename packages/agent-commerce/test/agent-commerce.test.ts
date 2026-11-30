@@ -263,10 +263,11 @@ describe("live prices", () => {
     const tools = createAgentToolHandlers(priced, resolveAgentAccess(undefined));
     const cap = (await tools.get_product!({ slug: "dad-cap" })) as { variants: { price: { display: string }; regularPrice?: { display: string } }[] };
     expect(cap.variants[0]).toMatchObject({ price: { display: "$15.00" }, regularPrice: { display: "$25.00" } });
-    const cart = (await tools.add_to_cart!({ skuId: "s1", quantity: 2 })) as { lines: { unitPrice: { amount: number } }[]; subtotal: { amount: number }; discount?: { amount: number } };
+    const cart = (await tools.add_to_cart!({ skuId: "s1", quantity: 2 })) as { lines: { unitPrice: { amount: number } }[]; subtotal: { amount: number }; savings?: { amount: number }; note: string };
     expect(cart.lines[0]!.unitPrice.amount).toBe(1500);
     expect(cart.subtotal.amount).toBe(3000);
-    expect(cart.discount?.amount).toBe(2000);
+    expect(cart.savings?.amount).toBe(2000);
+    expect(cart.note).toMatch(/already includes/);
   });
 });
 
@@ -310,5 +311,34 @@ describe("discovery", () => {
     expect(text).toContain("test mode");
     const card = storeMcpServerCard(deps.store, deps.urls);
     expect(card).toMatchObject({ remotes: [{ type: "streamable-http", url: "https://shop.example/mcp" }], authentication: { required: false } });
+  });
+
+  it("keeps big products small: option values, at most 50 variants, a filter, absolute images", async () => {
+    const { deps } = buildDeps();
+    const hoodie = product("p9", "hoodie", { identifyingAttributeKeys: ["color", "size"], images: [{ url: "/img/hoodie.jpg", alt: "Hoodie" }] } as Partial<Product>);
+    const colors = ["Black", "Navy", "Sand", "Red", "Green", "White", "Grey", "Blue", "Pink", "Olive", "Maroon", "Gold"];
+    const sizes = ["S", "M", "L", "XL", "2XL"];
+    const many = colors.flatMap((color) => sizes.map((size) => sku(`h-${color}-${size}`, "p9", { identifyingAttributes: [{ key: "color", value: color }, { key: "size", value: size }] })));
+    const base = deps.catalog;
+    deps.catalog = {
+      ...base,
+      getProductBySlug: async (slug) => (slug === "hoodie" ? hoodie : base.getProductBySlug(slug)),
+      getProduct: async (id) => (id === "p9" ? hoodie : base.getProduct(id)),
+      listSkusByProduct: async (id) => (id === "p9" ? many : base.listSkusByProduct(id)),
+    };
+    const tools = createAgentToolHandlers(deps, resolveAgentAccess(undefined, {}));
+    type Out = { variants: { skuId: string }[]; optionValues: Record<string, string[]>; note?: string; images: { url: string }[] };
+    const all = (await tools.get_product!({ slug: "hoodie" })) as Out;
+    expect(all.variants).toHaveLength(50);
+    expect(all.note).toMatch(/50 of 60/);
+    expect(all.optionValues.color).toHaveLength(12);
+    expect(all.optionValues.size).toEqual(sizes);
+    expect(all.images[0]!.url).toBe("https://shop.example/img/hoodie.jpg");
+    const one = (await tools.get_product!({ slug: "hoodie", options: { color: "navy", size: "M" } })) as Out;
+    expect(one.variants.map((v) => v.skuId)).toEqual(["h-Navy-M"]);
+    expect(one.note).toBeUndefined();
+    const none = (await tools.get_product!({ slug: "hoodie", options: { color: "Plaid" } })) as Out;
+    expect(none.variants).toHaveLength(0);
+    expect(none.note).toMatch(/No variant matches/);
   });
 });

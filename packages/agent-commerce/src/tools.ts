@@ -39,8 +39,17 @@ export const AGENT_TOOL_DEFINITIONS: AgentToolDefinition[] = [
   {
     name: "get_product",
     title: "Product details",
-    description: "One product by slug: description, images, options, and every variant with its skuId, price and whether it's available. Use a variant's skuId to add it to the cart.",
-    inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false },
+    description:
+      "One product by slug: description, images, each option's values, and its variants with skuId, price and whether it's available. Products with many variants return the first 50; pass options (e.g. {\"color\":\"Black\",\"size\":\"M\"}) to narrow to the one the buyer wants. Use a variant's skuId to add it to the cart.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string" },
+        options: { type: "object", additionalProperties: { type: "string" }, description: "Option values to match, by option name (see optionValues)." },
+      },
+      required: ["slug"],
+      additionalProperties: false,
+    },
     readOnly: true,
   },
   {
@@ -140,6 +149,8 @@ export function agentToolDefinitions(canShop = true, extraTools: AgentExtraTool[
 
 export type AgentToolHandler = (input: Record<string, unknown>) => Promise<unknown>;
 
+/** get_product returns at most this many variants; agents narrow with options. */
+const MAX_VARIANTS_SHOWN = 50;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** A checkout key for this cart's exact contents: same cart and contents, same key. */
@@ -197,16 +208,47 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
     };
   };
 
-  const toAgentProduct = async (product: Product): Promise<AgentProduct> => {
+  const absolute = (url: string) => {
+    try {
+      return new URL(url, store.url).toString();
+    } catch {
+      return url;
+    }
+  };
+
+  const toAgentProduct = async (product: Product, wanted: Record<string, string> = {}): Promise<AgentProduct> => {
     const skus = (await catalog.listSkusByProduct(product.id)).filter((sku) => sku.status === "active");
+    const optionValues: Record<string, string[]> = {};
+    for (const key of product.identifyingAttributeKeys) optionValues[key] = [];
+    for (const sku of skus) {
+      for (const { key, value } of sku.identifyingAttributes) {
+        const values = (optionValues[key] ??= []);
+        if (!values.includes(String(value))) values.push(String(value));
+      }
+    }
+    const matches = (sku: Sku) =>
+      Object.entries(wanted).every(([key, value]) =>
+        sku.identifyingAttributes.some((attr) => attr.key.toLowerCase() === key.toLowerCase() && String(attr.value).toLowerCase() === value.toLowerCase()),
+      );
+    const matching = skus.filter(matches);
+    const shown = matching.slice(0, MAX_VARIANTS_SHOWN);
     return {
       slug: product.slug,
       title: product.title,
       description: product.description,
       url: urls.product(product.slug),
-      images: (product.images ?? []).map((image) => ({ url: image.url, alt: image.alt })),
+      images: (product.images ?? []).map((image) => ({ url: absolute(image.url), alt: image.alt })),
       options: product.identifyingAttributeKeys,
-      variants: await Promise.all(skus.map(toVariant)),
+      optionValues,
+      variants: await Promise.all(shown.map(toVariant)),
+      ...(shown.length < matching.length || matching.length === 0
+        ? {
+            note:
+              matching.length === 0
+                ? "No variant matches those options. Check optionValues for the values on offer."
+                : `Showing ${shown.length} of ${matching.length} variants. Pass options to narrow to the one the buyer wants.`,
+          }
+        : {}),
     };
   };
 
@@ -249,14 +291,19 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
       });
     }
     const currency = lines.find((line) => line.unitPrice)?.unitPrice?.currency ?? store.currency;
+    const saved = preview && preview.discountTotal.amount > 0 ? money(preview.discountTotal) : null;
     const subtotal = preview ? preview.total.amount : lines.reduce((sum, line) => sum + (line.unitPrice?.amount ?? 0) * line.quantity, 0);
     return {
       cartId: found.id,
       lines,
-      ...(preview && preview.discountTotal.amount > 0 ? { discount: money(preview.discountTotal) } : {}),
       subtotal: money({ amount: subtotal, currency: preview?.total.currency ?? currency }),
+      ...(saved ? { savings: saved } : {}),
       cartUrl: urls.cart,
-      note: preview ? "Shipping is added at checkout." : "Shipping and any discounts are worked out at checkout.",
+      note: saved
+        ? `The subtotal already includes ${saved.display} in savings. Shipping is added at checkout.`
+        : preview
+          ? "Shipping is added at checkout."
+          : "Shipping and any discounts are worked out at checkout.",
     };
   };
 
@@ -309,7 +356,12 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
     },
 
     async get_product(input) {
-      return toAgentProduct(await productBySlug(requireString(input, "slug")));
+      const raw = input.options;
+      const wanted: Record<string, string> = {};
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        for (const [key, value] of Object.entries(raw)) if (typeof value === "string" && value.trim()) wanted[key] = value.trim();
+      }
+      return toAgentProduct(await productBySlug(requireString(input, "slug")), wanted);
     },
 
     async add_to_cart(input) {
