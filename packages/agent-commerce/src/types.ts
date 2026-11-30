@@ -41,8 +41,13 @@ export interface ShopperCatalog {
   listSkusByProduct(productId: string): Promise<Sku[]>;
   /** Whether a product belongs to this store. One database can hold several stores. */
   isInStore(product: Product): Promise<boolean>;
-  /** Units a shopper can buy now, or null when stock isn't tracked. */
+  /** Units a shopper can buy now, or null when stock isn't tracked (made to order). */
   availableUnits?(skuId: string): Promise<number | null>;
+  /**
+   * The price a shopper pays now without a code (an automatic sale), or null for the
+   * list price. Without it agents quote list prices, which overstate sale items.
+   */
+  salePrice?(sku: Sku): Promise<Money | null>;
 }
 
 export interface ShopperSearch {
@@ -86,6 +91,16 @@ export interface ShopperCheckout {
     collectAddress?: { allowedCountries?: string[] };
   }): Promise<{ order: { id: string; status: string }; redirectUrl: string }>;
   getOrder(id: string): Promise<ShopperOrder | null>;
+  /**
+   * What checkout would charge for the cart, before shipping (the same pricing checkout
+   * uses). When given, get_cart reports these amounts instead of the cart's list prices.
+   */
+  previewCheckout?(input: { cartId: string; couponCode?: string | null }): Promise<{
+    items: { skuId: string; quantity: number; unitAmount: Money }[];
+    discountTotal: Money;
+    total: Money;
+    appliedCode?: string | null;
+  }>;
   /** Releases stock held by unpaid orders before starting a new one. Optional. */
   expireUnpaidOrders?(input: { olderThanMinutes: number }): Promise<string[]>;
 }
@@ -126,7 +141,10 @@ export interface AgentProduct {
 export interface AgentVariant {
   skuId: string;
   options: IdentifyingAttribute[];
+  /** What the shopper pays now (the sale price when there is one). */
   price: { amount: number; currency: string; display: string };
+  /** The regular price, only when the variant is on sale. */
+  regularPrice?: { amount: number; currency: string; display: string };
   available: boolean;
   /** Units left, when the store tracks stock. */
   unitsLeft?: number;

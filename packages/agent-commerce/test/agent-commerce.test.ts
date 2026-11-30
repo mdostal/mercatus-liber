@@ -249,6 +249,27 @@ describe("a store that can't hold carts", () => {
   });
 });
 
+describe("live prices", () => {
+  it("quotes the sale price with the regular price beside it, and cart totals from checkout's own pricing", async () => {
+    const { deps } = buildDeps();
+    const priced: AgentCommerceDeps = {
+      ...deps,
+      catalog: { ...deps.catalog, salePrice: async (s) => (s.id === "s1" ? usd(1500) : null) },
+      checkout: {
+        ...deps.checkout,
+        previewCheckout: async () => ({ items: [{ skuId: "s1", quantity: 2, unitAmount: usd(1500) }], discountTotal: usd(2000), total: usd(3000), appliedCode: null }),
+      },
+    };
+    const tools = createAgentToolHandlers(priced, resolveAgentAccess(undefined));
+    const cap = (await tools.get_product!({ slug: "dad-cap" })) as { variants: { price: { display: string }; regularPrice?: { display: string } }[] };
+    expect(cap.variants[0]).toMatchObject({ price: { display: "$15.00" }, regularPrice: { display: "$25.00" } });
+    const cart = (await tools.add_to_cart!({ skuId: "s1", quantity: 2 })) as { lines: { unitPrice: { amount: number } }[]; subtotal: { amount: number }; discount?: { amount: number } };
+    expect(cart.lines[0]!.unitPrice.amount).toBe(1500);
+    expect(cart.subtotal.amount).toBe(3000);
+    expect(cart.discount?.amount).toBe(2000);
+  });
+});
+
 describe("store-specific notes and tools", () => {
   it("adds the store's own tools and notes, and refuses a clash with a built-in", async () => {
     const { deps } = buildDeps();
