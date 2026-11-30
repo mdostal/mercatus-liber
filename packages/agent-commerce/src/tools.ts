@@ -1,6 +1,6 @@
 import type { Product, Sku } from "@mercatus-liber/core";
 import type { ResolvedAgentAccess } from "./config.js";
-import type { AgentCommerceDeps, AgentProduct, AgentVariant, ShopperOrder } from "./types.js";
+import type { AgentCommerceDeps, AgentExtraTool, AgentProduct, AgentVariant, ShopperOrder } from "./types.js";
 
 /**
  * The shopper tools a public agent endpoint offers. Shopper tools only: nothing here
@@ -129,9 +129,13 @@ export class AgentInputError extends Error {
 /** Tools that change a cart or start an order; left out when a store can only be browsed. */
 export const SHOPPING_TOOL_NAMES = new Set(["add_to_cart", "get_cart", "update_cart_item", "remove_cart_item", "start_checkout", "get_order_status"]);
 
-/** The tools a store offers: all of them, or the browsing ones when it can't hold a cart. */
-export function agentToolDefinitions(canShop = true): AgentToolDefinition[] {
-  return canShop ? AGENT_TOOL_DEFINITIONS : AGENT_TOOL_DEFINITIONS.filter((tool) => !SHOPPING_TOOL_NAMES.has(tool.name));
+/** The tools a store offers: all of them, or the browsing ones when it can't hold a cart, plus its own. */
+export function agentToolDefinitions(canShop = true, extraTools: AgentExtraTool[] = []): AgentToolDefinition[] {
+  const builtIn = canShop ? AGENT_TOOL_DEFINITIONS : AGENT_TOOL_DEFINITIONS.filter((tool) => !SHOPPING_TOOL_NAMES.has(tool.name));
+  const extra = extraTools
+    .filter((tool) => canShop || !tool.shopping)
+    .map(({ name, title, description, inputSchema, readOnly }) => ({ name, title, description, inputSchema, readOnly }));
+  return [...builtIn, ...extra];
 }
 
 export type AgentToolHandler = (input: Record<string, unknown>) => Promise<unknown>;
@@ -258,6 +262,7 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
         currency: store.currency,
         shipsTo,
         policies: store.policies ?? {},
+        ...(store.notes?.length ? { notes: store.notes } : {}),
         checkout:
           deps.canShop === false
             ? `Agents can browse this store but not hold a cart yet. Send the buyer to a product's url to buy it.`
@@ -374,5 +379,10 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
     },
   };
   if (deps.canShop === false) for (const name of SHOPPING_TOOL_NAMES) delete handlers[name];
+  for (const tool of deps.extraTools ?? []) {
+    if (AGENT_TOOL_DEFINITIONS.some((builtIn) => builtIn.name === tool.name)) throw new Error(`agent-commerce: extra tool "${tool.name}" clashes with a built-in tool.`);
+    if (deps.canShop === false && tool.shopping) continue;
+    handlers[tool.name] = (input) => tool.handler(input);
+  }
   return handlers;
 }

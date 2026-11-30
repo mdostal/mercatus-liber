@@ -196,7 +196,7 @@ concrete adapters get chosen. Read more in [docs/ARCHITECTURE.md](docs/ARCHITECT
 - [What's new](apps/docs/content-src/whats-new.md) in the latest release
 - [Getting started](apps/docs/content-src/getting-started.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Subsystem reference](docs/subsystems/) (28 docs)
+- [Subsystem reference](docs/subsystems/) (29 docs)
 - [Configuration reference](apps/docs/content-src/configuration.md)
 - [Integrations catalog](apps/docs/content-src/integrations.md)
 - Each package's own `README.md`, also on the docs site under [Packages](https://mercatus-liber-docs.vercel.app/packages)

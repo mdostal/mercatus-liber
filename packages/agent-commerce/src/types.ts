@@ -17,6 +17,11 @@ export interface StoreProfile {
   };
   /** Set on demo stores so agents tell people no real money changes hands. */
   sandbox?: boolean;
+  /**
+   * Short, true things an agent should tell a buyer, e.g. "3D-printed items start
+   * printing Dec 1." Shown in get_store_info, llms.txt and the server instructions.
+   */
+  notes?: string[];
 }
 
 /** Where the store sends people. All absolute, all chosen by the store, never by the agent. */
@@ -97,6 +102,12 @@ export interface AgentCommerceDeps {
    * the endpoint then offers browsing only and points buyers at the site. Default true.
    */
   canShop?: boolean;
+  /**
+   * The store's own tools, added to the shopper tools (e.g. an engraving preview or a
+   * made-to-order queue date). Shopper-safe only: they're public like the rest. A name
+   * that matches a built-in tool is refused.
+   */
+  extraTools?: AgentExtraTool[];
   /** Minutes an unpaid order holds stock when the payment adapter never reports expiry. Omit when it does. */
   unpaidOrderMinutes?: number;
 }
@@ -119,4 +130,16 @@ export interface AgentVariant {
   available: boolean;
   /** Units left, when the store tracks stock. */
   unitsLeft?: number;
+}
+
+/** A store-specific tool. `handler` throws AgentInputError for mistakes the agent can fix. */
+export interface AgentExtraTool {
+  name: string;
+  title: string;
+  description: string;
+  inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean };
+  readOnly: boolean;
+  /** Left out when the store can only be browsed (canShop false). */
+  shopping?: boolean;
+  handler(input: Record<string, unknown>): Promise<unknown>;
 }

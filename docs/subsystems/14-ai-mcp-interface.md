@@ -10,6 +10,10 @@ human via the normal storefront/admin UI) can operate the same underlying commer
 This is a genuine differentiator: no evaluated commerce platform (Medusa, Saleor, Vendure,
 Shopify, etc.) treats agent access as a first-class interface rather than an afterthought API.
 
+> **Public shopping moved to [subsystem 28, agent commerce](28-agent-commerce.md).** Every store
+> now serves a public, shopper-only MCP endpoint from `@mercatus-liber/agent-commerce`. This
+> subsystem's server (with admin tools) is the operator's: it runs only where the operator starts it.
+
 ## Depends on
 The **public interfaces** of every subsystem it exposes — catalog (01) for search/browse,
 cart (07) for cart operations, checkout-orders (09) for checkout and order status,

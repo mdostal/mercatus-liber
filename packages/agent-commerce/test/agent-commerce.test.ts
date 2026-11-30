@@ -241,6 +241,36 @@ describe("a store that can't hold carts", () => {
   });
 });
 
+describe("store-specific notes and tools", () => {
+  it("adds the store's own tools and notes, and refuses a clash with a built-in", async () => {
+    const { deps } = buildDeps();
+    const queueDate = {
+      name: "print_queue_start",
+      title: "When printing starts",
+      description: "The date made-to-order 3D prints start.",
+      inputSchema: { type: "object" as const, properties: {} },
+      readOnly: true,
+      handler: async () => ({ startsOn: "2026-12-01" }),
+    };
+    const store = { ...deps, store: { ...deps.store, notes: ["3D-printed items start printing Dec 1."] }, extraTools: [queueDate] };
+    const tools = createAgentToolHandlers(store, resolveAgentAccess(undefined));
+    expect(await tools.print_queue_start!({})).toEqual({ startsOn: "2026-12-01" });
+    expect(((await tools.get_store_info!({})) as { notes: string[] }).notes).toEqual(["3D-printed items start printing Dec 1."]);
+    expect(storeLlmsTxt(store.store, store.urls, { extraTools: [queueDate] })).toContain("print_queue_start");
+    expect(storeLlmsTxt(store.store, store.urls)).toContain("- 3D-printed items start printing Dec 1.");
+    const client = new Client({ name: "test-agent", version: "1.0.0" }, { capabilities: {} });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("https://shop.example/mcp"), {
+        fetch: (async (input: string | URL | Request, init?: RequestInit) => handleAgentMcpRequest(new Request(input, init), store)) as typeof fetch,
+      }),
+    );
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toContain("print_queue_start");
+    expect(client.getInstructions()).toContain("start printing Dec 1");
+    await client.close();
+    expect(() => createAgentToolHandlers({ ...deps, extraTools: [{ ...queueDate, name: "get_cart" }] }, resolveAgentAccess(undefined))).toThrow(/clashes/);
+  });
+});
+
 describe("discovery", () => {
   it("writes llms.txt and a server card that point at the endpoint", () => {
     const { deps } = buildDeps();

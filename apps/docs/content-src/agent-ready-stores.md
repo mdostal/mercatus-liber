@@ -1,0 +1,116 @@
+# Agent-ready stores
+
+Every Mercatus Liber store is agent-ready by default. Any AI agent (ChatGPT, Claude, Gemini, a
+shopping assistant someone built) can find the store, browse it, answer questions about it, fill a
+cart and hand the person it's helping a checkout link. The person confirms the address and pays on
+the store's own checkout page.
+
+It's on unless the store turns it off. The code is
+[`@mercatus-liber/agent-commerce`](/packages/agent-commerce); the design and its review are in the
+[agent-commerce epic](https://github.com/mdostal/mercatus-liber/tree/master/.pHive/epics/agent-commerce/docs).
+
+## What a store serves
+
+| Path | What it is |
+|---|---|
+| `/mcp` | A public MCP endpoint (Streamable HTTP, no sign-in) with shopper tools only |
+| `/llms.txt` | What the store sells, its policies, and how an agent shops it |
+| `/.well-known/mcp.json` | An MCP Server Card, so agents find the endpoint without connecting first |
+
+On the shared demo these live under each store, e.g. `/demo/print-shop/mcp`.
+
+## The tools
+
+| Tool | What it does |
+|---|---|
+| `get_store_info` | What the store sells, where it ships, policies, notes for buyers, how checkout works |
+| `search_products` | Search by words, or list products |
+| `get_product` | One product: description, images, options, every variant's `skuId`, price and availability |
+| `add_to_cart` | Add a variant; starts a cart when there's no `cartId` |
+| `get_cart`, `update_cart_item`, `remove_cart_item` | Read and edit the cart |
+| `start_checkout` | Creates the order and returns the store's checkout link for the buyer |
+| `get_order_status` | Status and items of an order, with the order id and the checkout email |
+
+Admin tools (products, content, stock, lines) are never on this endpoint. Operators get those
+from [`ai-interface`](/packages/ai-interface)'s server, which runs only where the operator starts it.
+
+## How a purchase works
+
+1. The agent calls `get_store_info`, then `search_products` and `get_product`.
+2. It adds variants with `add_to_cart` and keeps the `cartId`.
+3. It calls `start_checkout` with the buyer's email (and name and discount code, if it has them).
+4. It gives the buyer the `checkoutUrl`. The buyer confirms the address and pays there.
+5. Later, `get_order_status` with the order id and email shows where the order is.
+
+The agent never sees card details. The order goes through the same checkout, stock, webhooks and
+abandoned-checkout recovery as one placed by a person clicking through the site.
+
+## Turning it off
+
+- Everything: set `AGENT_ACCESS=off` in the store's environment. On Vercel, redeploy for an
+  environment change to apply.
+- In code: pass `agentAccess: false` (or `{ mcp: false }` to keep only `llms.txt`).
+
+## Guard rails
+
+- Only active products in the store's own catalog are visible, even when one database holds
+  several stores.
+- At most 10 of one item and 20 lines per cart through an agent (configurable).
+- The success and cancel pages are the store's, never the agent's. The cart is the checkout's
+  retry key, and a checkout key can't fetch another cart's order.
+- Order status needs the checkout email and returns status and items only: no address, phone or
+  payment link. A wrong email and an unknown order get the same answer.
+- Unpaid orders release their stock (by the payment provider's session expiry, or after an hour
+  on adapters that never report expiry).
+- A per-client rate limit. Its default counter is in memory, so on serverless it's a brake per
+  instance rather than a hard cap; plug in a shared store for a real one.
+- A store whose carts don't survive between requests (in-memory carts on serverless) is
+  browse-only for agents, and says so.
+
+## Store-specific pieces
+
+Each store describes itself and can add its own tools:
+
+- `store.policies`: shipping, returns and contact text, in the store's own words.
+- `store.notes`: short, true things an agent should tell a buyer, e.g. "3D-printed items start
+  printing Dec 1." They appear in `get_store_info`, `llms.txt` and the server's instructions.
+- `extraTools`: the store's own shopper-safe tools (an engraving preview, a made-to-order queue
+  date). They're public like the rest, and a name that clashes with a built-in tool is refused.
+
+## Adding it to a store
+
+```ts
+// app/mcp/route.ts (Next.js)
+import { handleAgentMcpRequest, createRateLimiter } from "@mercatus-liber/agent-commerce";
+
+const allow = createRateLimiter({ perMinute: 60 });
+
+async function handle(request: Request) {
+  return handleAgentMcpRequest(request, await agentDeps(), { env: process.env, allow });
+}
+export { handle as GET, handle as POST, handle as DELETE, handle as OPTIONS };
+```
+
+`agentDeps()` returns an `AgentCommerceDeps`: the store profile, its absolute URLs, and its
+catalog, search, cart and checkout services. The real subsystem services fit as they are.
+Serve `storeLlmsTxt(...)` at `/llms.txt` and `storeMcpServerCard(...)` at
+`/.well-known/mcp.json`. The reference storefront's
+[`lib/agent-commerce.ts`](https://github.com/mdostal/mercatus-liber/blob/master/apps/reference-storefront/lib/agent-commerce.ts)
+is a complete example.
+
+## Try it
+
+```bash
+npx @modelcontextprotocol/inspector
+# Transport: Streamable HTTP
+# URL: https://commerce.mdostal.com/demo/print-shop/mcp
+```
+
+The sample stores run in test mode, so no real payment is taken. Broadleaf is browse-only for
+agents until its carts are stored durably.
+
+## What's next
+
+More help tools (categories, lines, discount codes, shipping estimates, made-to-order options),
+fuller structured data and a product feed, then the agent checkout standards: UCP first, then ACP.
+Agents paying without a page (delegated payment tokens) stays off until a store opts in.
