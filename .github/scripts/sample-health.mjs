@@ -31,7 +31,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function attempt(check) {
   const started = Date.now();
   try {
-    const res = await fetch(check.url, { headers: { "user-agent": USER_AGENT }, redirect: "follow", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    // A check with `post` sends that JSON (read-only calls only, e.g. an MCP tools/list).
+    const init = check.post
+      ? { method: "POST", body: JSON.stringify(check.post), headers: { "user-agent": USER_AGENT, "content-type": "application/json", accept: "application/json, text/event-stream" } }
+      : { headers: { "user-agent": USER_AGENT } };
+    const res = await fetch(check.url, { ...init, redirect: "follow", signal: AbortSignal.timeout(TIMEOUT_MS) });
     const body = await res.text();
     const ms = Date.now() - started;
     if (res.status !== 200) return { ok: false, ms, status: res.status, why: `HTTP ${res.status}` };

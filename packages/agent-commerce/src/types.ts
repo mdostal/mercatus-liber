@@ -1,0 +1,122 @@
+import type { IdentifyingAttribute, Money, Product, Sku } from "@mercatus-liber/core";
+
+/** What an agent is told about the store. Plain text an owner writes; never secrets. */
+export interface StoreProfile {
+  name: string;
+  /** One or two sentences: what the store sells and for whom. */
+  description: string;
+  /** The store's public home page, absolute. */
+  url: string;
+  currency: string;
+  /** Countries the store ships to (ISO 3166-1 alpha-2). */
+  shipsTo?: string[];
+  policies?: {
+    shipping?: string;
+    returns?: string;
+    contact?: string;
+  };
+  /** Set on demo stores so agents tell people no real money changes hands. */
+  sandbox?: boolean;
+}
+
+/** Where the store sends people. All absolute, all chosen by the store, never by the agent. */
+export interface StoreUrls {
+  product(slug: string): string;
+  cart: string;
+  checkoutSuccess: string;
+  checkoutCancel: string;
+  /** This store's MCP endpoint. */
+  mcp: string;
+}
+
+export interface ShopperCatalog {
+  getProductBySlug(slug: string): Promise<Product | null>;
+  getProduct(id: string): Promise<Product | null>;
+  getSku(id: string): Promise<Sku | null>;
+  listSkusByProduct(productId: string): Promise<Sku[]>;
+  /** Whether a product belongs to this store. One database can hold several stores. */
+  isInStore(product: Product): Promise<boolean>;
+  /** Units a shopper can buy now, or null when stock isn't tracked. */
+  availableUnits?(skuId: string): Promise<number | null>;
+}
+
+export interface ShopperSearch {
+  query(params: { text?: string }): Promise<{ id: string; title: string; description: string }[]>;
+}
+
+export interface ShopperCartLine {
+  skuId: string;
+  quantity: number;
+  priceSnapshot?: Money;
+  lineId?: string;
+}
+
+export interface ShopperCart {
+  createCart(): Promise<{ id: string }>;
+  getCart(id: string): Promise<{ id: string; items: ShopperCartLine[] } | null>;
+  addItem(cartId: string, skuId: string, quantity: number): Promise<unknown>;
+  updateQuantity(cartId: string, skuId: string, quantity: number, lineId?: string): Promise<unknown>;
+  removeItem(cartId: string, skuId: string, lineId?: string): Promise<unknown>;
+}
+
+export interface ShopperOrder {
+  id: string;
+  cartId: string;
+  status: string;
+  items: { skuId: string; quantity: number; priceAtPurchase?: Money }[];
+  shippingInfo: { email?: string | null };
+  shippingTotal?: Money | null;
+  discountTotal?: Money | null;
+  createdAt?: string;
+}
+
+export interface ShopperCheckout {
+  startCheckout(input: {
+    cartId: string;
+    idempotencyKey: string;
+    shippingInfo: { name: string; email: string; address: string; countryCode?: string };
+    successUrl: string;
+    cancelUrl: string;
+    couponCode?: string | null;
+    collectAddress?: { allowedCountries?: string[] };
+  }): Promise<{ order: { id: string; status: string }; redirectUrl: string }>;
+  getOrder(id: string): Promise<ShopperOrder | null>;
+  /** Releases stock held by unpaid orders before starting a new one. Optional. */
+  expireUnpaidOrders?(input: { olderThanMinutes: number }): Promise<string[]>;
+}
+
+export interface AgentCommerceDeps {
+  store: StoreProfile;
+  urls: StoreUrls;
+  catalog: ShopperCatalog;
+  search: ShopperSearch;
+  cart: ShopperCart;
+  checkout: ShopperCheckout;
+  /**
+   * False when carts don't survive between requests (in-memory carts on serverless):
+   * the endpoint then offers browsing only and points buyers at the site. Default true.
+   */
+  canShop?: boolean;
+  /** Minutes an unpaid order holds stock when the payment adapter never reports expiry. Omit when it does. */
+  unpaidOrderMinutes?: number;
+}
+
+/** A product as an agent sees it. */
+export interface AgentProduct {
+  slug: string;
+  title: string;
+  description: string;
+  url: string;
+  images: { url: string; alt: string }[];
+  options: string[];
+  variants: AgentVariant[];
+}
+
+export interface AgentVariant {
+  skuId: string;
+  options: IdentifyingAttribute[];
+  price: { amount: number; currency: string; display: string };
+  available: boolean;
+  /** Units left, when the store tracks stock. */
+  unitsLeft?: number;
+}

@@ -49,3 +49,13 @@ deployment via path-based routing (`/demo/<slug>`):
 - [Broadleaf & Co.](https://commerce.mdostal.com/demo/broadleaf): an eclectic artisan/handmade-
   goods shop across Plants, Ceramics & Planters, Textiles & Fiber Arts, and Paper & Ephemera,
   opens on the `vibrant` theme by default. (VISION.md, same section.)
+
+## Shop the sample stores with an agent
+
+Every store built on Mercatus Liber is agent-ready by default: an AI agent can find it, browse it,
+fill a cart and hand the person a checkout link (packages/agent-commerce). Each sample store has a
+public MCP endpoint (Streamable HTTP, no sign-in) and its own llms.txt. They run in test mode.
+
+- The Print Shop: MCP https://commerce.mdostal.com/demo/print-shop/mcp, llms.txt https://commerce.mdostal.com/demo/print-shop/llms.txt
+- Northline Home Tech: MCP https://commerce.mdostal.com/demo/northline/mcp, llms.txt https://commerce.mdostal.com/demo/northline/llms.txt
+- Broadleaf & Co. (browse only for agents for now): MCP https://commerce.mdostal.com/demo/broadleaf/mcp, llms.txt https://commerce.mdostal.com/demo/broadleaf/llms.txt

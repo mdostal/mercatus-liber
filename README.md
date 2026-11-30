@@ -89,8 +89,11 @@ art, and reusable admin components ([`packages/admin-ui`](packages/admin-ui/READ
 
 **Outside apps:** a key-authenticated store API and typed client, so apps such as flayr can import the catalog and run promotions ([`packages/store-api`](packages/store-api/README.md), [flayr plan](docs/integrations/flayr.md)).
 
-**AI access:** MCP server and tool catalog calling the same subsystem interfaces as the admin
-([`packages/ai-interface`](packages/ai-interface/README.md)).
+**AI access:** agent-ready by default. Every store has a public MCP endpoint, `llms.txt` and an
+MCP server card, so any AI agent can find it, browse it, fill a cart and hand the person a
+checkout link ([`packages/agent-commerce`](packages/agent-commerce/README.md); turn it off with
+`AGENT_ACCESS=off`). Operators get an admin MCP server and tool catalog calling the same subsystem
+interfaces as the admin ([`packages/ai-interface`](packages/ai-interface/README.md)).
 
 ## Adapters
 
@@ -176,7 +179,7 @@ sync, and more are listed in [VISION.md's community frontier](VISION.md#wanted-n
 ## How it's built
 
 ```
-packages/    59 packages: core types, one package per subsystem, one per adapter
+packages/    60 packages: core types, one package per subsystem, one per adapter
 apps/
   reference-storefront/   the sample stores (Next.js)
   docs/                   the docs site (Nextra)
