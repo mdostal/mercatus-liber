@@ -104,6 +104,38 @@ Serve `storeLlmsTxt(...)` at `/llms.txt` and `storeMcpServerCard(...)` at
 [`lib/agent-commerce.ts`](https://github.com/mdostal/mercatus-liber/blob/master/apps/reference-storefront/lib/agent-commerce.ts)
 is a complete example.
 
+## A real store: shop.mdostal.com
+
+[The Dragon Shop](https://shop.mdostal.com) is a live Mercatus Liber store with real payments,
+long-lived carts in Postgres, print-on-demand apparel and made-to-order 3D prints. It was the
+first store wired up, and these are the store-specific choices it made:
+
+| Need | What the shop did |
+|---|---|
+| Its own checkout path (shipping rates, free-shipping promo, Stripe) | Wrapped its existing checkout in the `checkout` interface, so agent orders go through the same code as the site's |
+| Retry safety | Keys checkout on `checkoutKey(cartId, ["agent", country, coupon, ...lines])` |
+| Hidden products | `isInStore` is "active and not internal", the same rule the site uses |
+| US-only agent checkout | `shipsTo: ["US"]` plus a note sending other countries to the site's cart |
+| Personalized 3D prints | `add_to_cart` refuses them with a pointer to the product page; a note says when printing starts |
+| Sale prices | `salePrice` returns the price after the store's automatic sale, so an agent quotes $30.25 and not the $55 list price |
+| Made-to-order stock | `availableUnits` returns `null` for printed-on-demand items, so they never read as sold out |
+| Policies | Taken from the site's own policy page |
+
+What it looks like to an agent, checked on the live store:
+
+```text
+get_product {"slug":"dt-hoodie"}
+  -> optionValues: design (25), color (2), size (5), back (4); 50 of 560 variants, with a note
+get_product {"slug":"dt-hoodie","options":{"design":"R2","color":"Black","size":"M","back":"none"}}
+  -> 1 variant, $30.25 (regular $55.00)
+add_to_cart x2 -> subtotal $60.50, savings $49.50 (already in the subtotal)
+start_checkout -> a Stripe checkout link; Stripe's total is $60.50 (free US shipping over $50)
+```
+
+Dogfooding it found three framework fixes before anyone else hit them: a changed cart reused
+the old checkout, agents quoted list prices, and a 560-variant product was about 100k tokens.
+Sample health checks the shop's agent endpoint along with the demo stores.
+
 ## Try it
 
 ```bash

@@ -200,5 +200,35 @@
       "results",
       "/demo/northline/products/"
     ]
+  },
+  {
+    "group": "agents",
+    "name": "shop.mdostal.com MCP server card",
+    "url": "https://shop.mdostal.com/.well-known/mcp.json",
+    "expect": [
+      "streamable-http",
+      "https://shop.mdostal.com/mcp"
+    ]
+  },
+  {
+    "group": "agents",
+    "name": "shop.mdostal.com MCP search",
+    "url": "https://shop.mdostal.com/mcp",
+    "post": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "search_products",
+        "arguments": {
+          "query": "hoodie",
+          "limit": 3
+        }
+      }
+    },
+    "expect": [
+      "results",
+      "https://shop.mdostal.com/products/"
+    ]
   }
 ]
