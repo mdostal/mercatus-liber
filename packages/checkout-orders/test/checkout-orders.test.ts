@@ -5,7 +5,7 @@ import { createInMemoryEventBus, type EventBus } from "@mercatus-liber/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createInMemoryOrderRepository } from "../src/in-memory-repository.js";
 import { createCheckoutOrdersService, type CheckoutOrdersService } from "../src/service.js";
-import { CartNotFoundForCheckoutError, EmptyCartError, NoShippingCountryError, QuoteRequiredError } from "../src/types.js";
+import { CartNotFoundForCheckoutError, EmptyCartError, IdempotencyKeyConflictError, NoShippingCountryError, QuoteRequiredError } from "../src/types.js";
 import type { OrderRepository, PaymentSessionCreator, PricingAdjuster, PricingAdjustment } from "../src/types.js";
 
 const SHIPPING = { name: "A", email: "a@example.com", address: { line1: "1 Main", city: "X", state: "Y", postalCode: "1", country: "US" } };
@@ -208,6 +208,17 @@ describe("checkout-orders service", () => {
     expect(createPaymentSession).toHaveBeenCalledTimes(1);
     // createdAt must never be re-stamped on an idempotent retry (bi-01).
     expect(second.order.createdAt).toBe(first.order.createdAt);
+  });
+
+  it("refuses an idempotency key already used by another cart instead of returning that cart's order", async () => {
+    await cartService.addItem(cartId, activeSkuId, 1);
+    const base = { idempotencyKey: "idem-shared", shippingInfo: { name: "A", email: "a@example.com", address: "1 Main St" }, successUrl: "https://shop.example/success", cancelUrl: "https://shop.example/cancel" };
+    await checkout.startCheckout({ ...base, cartId });
+
+    const otherCart = await cartService.createCart();
+    await cartService.addItem(otherCart.id, activeSkuId, 1);
+    await expect(checkout.startCheckout({ ...base, cartId: otherCart.id })).rejects.toThrow(IdempotencyKeyConflictError);
+    expect(createPaymentSession).toHaveBeenCalledTimes(1);
   });
 
   it("transitions an order to paid when payments.payment.succeeded fires for its orderRef, and publishes checkout.order.paid", async () => {

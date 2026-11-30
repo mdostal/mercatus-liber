@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { lifecycle, resolveRegion, type EventBus, type Money } from "@mercatus-liber/core";
-import { CartNotFoundForCheckoutError, EmptyCartError, ItemsNotOnSaleError, NoShippingCountryError, QuoteRequiredError } from "./types.js";
+import { CartNotFoundForCheckoutError, EmptyCartError, IdempotencyKeyConflictError, ItemsNotOnSaleError, NoShippingCountryError, QuoteRequiredError } from "./types.js";
 import type {
   CartLookup,
   Order,
@@ -89,6 +89,14 @@ export interface CheckoutOrdersService {
   listOrders(filter?: { status?: OrderStatus }): Promise<Order[]>;
   /** Same PricingAdjustment computation startCheckout would use, without creating an order or a payment session -- for cart/checkout-summary display. */
   previewCheckout(input: PreviewCheckoutInput): Promise<PricingAdjustment>;
+  /**
+   * Abandons unpaid orders older than `olderThanMinutes`, the same way an expired
+   * payment session does: inventory releases their stock and `checkout.order.abandoned`
+   * fires once each. For payment adapters that never report expiry (the sandbox) and
+   * for public agent checkouts that start orders nobody pays. A late payment still
+   * succeeds: paid accepts an abandoned order. Returns the ids abandoned.
+   */
+  expireUnpaidOrders(input: { olderThanMinutes: number }): Promise<string[]>;
 }
 
 /**
@@ -177,6 +185,19 @@ export function createCheckoutOrdersService(deps: {
   );
 
   // The shopper left the payment page and the session timed out.
+  async function abandon(order: Order, abandonment: OrderAbandonment): Promise<void> {
+    await repository.save({ ...order, status: "abandoned", abandonment });
+    const event: OrderAbandonedEvent = {
+      orderId: order.id,
+      email: abandonment.email,
+      promotionalConsent: abandonment.promotionalConsent,
+      recoveryUrl: abandonment.recoveryUrl,
+      recoveryExpiresAt: abandonment.recoveryExpiresAt,
+      canRemind: abandonment.promotionalConsent && abandonment.email !== null && abandonment.recoveryUrl !== null,
+    };
+    await events.publish("checkout.order.abandoned", event);
+  }
+
   events.subscribe<PaymentExpiredPayload>(
     "payments.payment.expired",
     async (expired) => {
@@ -193,16 +214,7 @@ export function createCheckoutOrdersService(deps: {
         recoveryUrl: expired.recoveryUrl ?? null,
         recoveryExpiresAt: expired.recoveryExpiresAt ?? null,
       };
-      await repository.save({ ...order, status: "abandoned", abandonment });
-      const event: OrderAbandonedEvent = {
-        orderId: order.id,
-        email: abandonment.email,
-        promotionalConsent: abandonment.promotionalConsent,
-        recoveryUrl: abandonment.recoveryUrl,
-        recoveryExpiresAt: abandonment.recoveryExpiresAt,
-        canRemind: abandonment.promotionalConsent && abandonment.email !== null && abandonment.recoveryUrl !== null,
-      };
-      await events.publish("checkout.order.abandoned", event);
+      await abandon(order, abandonment);
     },
   );
 
@@ -212,6 +224,8 @@ export function createCheckoutOrdersService(deps: {
       // order + redirect rather than creating a duplicate order or a second
       // Stripe session (no double-charge).
       const existing = await repository.getByIdempotencyKey(input.idempotencyKey);
+      // A key is only a retry of the same cart's checkout, never a lookup of someone else's order.
+      if (existing && existing.cartId !== input.cartId) throw new IdempotencyKeyConflictError();
       if (existing && existing.paymentRedirectUrl && existing.status !== "abandoned") {
         return { order: existing, redirectUrl: existing.paymentRedirectUrl };
       }
@@ -316,6 +330,16 @@ export function createCheckoutOrdersService(deps: {
 
     async listOrders(filter?: { status?: OrderStatus }): Promise<Order[]> {
       return repository.listAll(filter);
+    },
+
+    async expireUnpaidOrders({ olderThanMinutes }: { olderThanMinutes: number }): Promise<string[]> {
+      const cutoff = now().getTime() - olderThanMinutes * 60_000;
+      const stale = (await repository.listAll({ status: "pending_payment" })).filter((order) => Date.parse(order.createdAt) < cutoff);
+      const at = now().toISOString();
+      for (const order of stale) {
+        await abandon(order, { at, email: order.shippingInfo.email?.trim() || null, promotionalConsent: false, recoveryUrl: null, recoveryExpiresAt: null });
+      }
+      return stale.map((order) => order.id);
     },
 
     async previewCheckout(input: PreviewCheckoutInput): Promise<PricingAdjustment> {

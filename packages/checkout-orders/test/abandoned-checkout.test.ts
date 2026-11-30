@@ -141,4 +141,22 @@ describe("abandoned checkout", () => {
     expect(await repository.get(order.id)).not.toHaveProperty("marketingConsent");
     expect(paid).toEqual([{ orderId: order.id }]);
   });
+
+  describe("expireUnpaidOrders", () => {
+    it("abandons unpaid orders older than the cutoff once, without a reminder, and leaves newer ones", async () => {
+      const { order } = await start();
+      expect(await checkout.expireUnpaidOrders({ olderThanMinutes: 30 })).toEqual([]);
+
+      const laterAbandoned: OrderAbandonedEvent[] = [];
+      // The sweep publishes on the bus of the service that runs it.
+      const bus = createInMemoryEventBus();
+      bus.subscribe<OrderAbandonedEvent>("checkout.order.abandoned", async (e) => void laterAbandoned.push(e));
+      const sweeper = createCheckoutOrdersService({ repository, cart: { getCart: async () => null }, payments: { createPaymentSession }, events: bus, now: () => new Date(Date.now() + 31 * 60_000) });
+
+      expect(await sweeper.expireUnpaidOrders({ olderThanMinutes: 30 })).toEqual([order.id]);
+      expect((await repository.get(order.id))?.status).toBe("abandoned");
+      expect(laterAbandoned).toEqual([expect.objectContaining({ orderId: order.id, canRemind: false, recoveryUrl: null })]);
+      expect(await sweeper.expireUnpaidOrders({ olderThanMinutes: 30 })).toEqual([]);
+    });
+  });
 });

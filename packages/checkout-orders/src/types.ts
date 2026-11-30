@@ -286,6 +286,18 @@ export class CartNotFoundForCheckoutError extends Error {
   }
 }
 
+/**
+ * The idempotency key already belongs to an order for a different cart. Keys are
+ * unique across the store, so returning that order would hand one buyer another
+ * buyer's order and payment link.
+ */
+export class IdempotencyKeyConflictError extends Error {
+  constructor() {
+    super("This idempotency key was already used for a different cart. Use a new key, or the cart's own id.");
+    this.name = "IdempotencyKeyConflictError";
+  }
+}
+
 export class EmptyCartError extends Error {
   constructor(cartId: string) {
     super(`Cannot check out an empty cart: ${cartId}`);
