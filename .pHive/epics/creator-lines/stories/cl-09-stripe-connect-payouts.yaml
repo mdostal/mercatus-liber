@@ -1,7 +1,7 @@
 id: cl-09-stripe-connect-payouts
 epic: creator-lines
-title: "(Blocked on owner) Stripe Connect payout adapter"
-status: blocked
+title: "Stripe Connect payout adapter (next after manual payouts)"
+status: pending
 complexity: high
 methodology: tdd
 depends_on: [cl-05-manual-payouts]
@@ -9,7 +9,7 @@ depends_on: [cl-05-manual-payouts]
 description: |
   PayoutAdapter implementation on Stripe Connect (Express accounts: onboarding, KYC, 1099 e-filing).
   Paid service: Stripe lists $2 per active account per month plus 0.25% + 25c per payout and $2.99 per e-filed 1099
-  (web, 2026-11-30; re-check). Do not start without the owner's explicit go.
+  (web, 2026-11-30; re-check). Owner 2026-12-01: "manual first, stripe connect next". Re-check pricing and confirm with the owner before building, per the paid-services rule. Creators choose a payout method among the adapters the store enables.
 
 acceptance_criteria:
   - "Given the owner's go, then creators onboard through Connect and a payout run creates transfers, idempotent per run"

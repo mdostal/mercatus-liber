@@ -286,3 +286,46 @@ replace the matching parts of the proposal above.
 ### Still open for the owner
 NEAR meaning; earnings basis and default rate; manual payouts v1; contest prize type; Supabase Storage and Clerk
 member accounts; flipping Clerk sign-up to Restricted now; legal review before any live launch.
+
+## Owner decisions (2026-12-01)
+
+Answers given through the planning questions, quoted where they set direction.
+
+1. **Admin hole: fix now.** Shipped separately as PR #99 (`fix/admin-fail-closed`). A Clerk account alone is no longer
+   admin access. The public demo opts in to read-only browsing with `ADMIN_OPEN_VIEWER=on`, and viewers never see buyer
+   details. cl-00 is done once #99 merges.
+2. **Earnings are deals, not one rate.** "Customizable just like everything else -- we should be able to set it PER (if we
+   had a deal with shaq he isn't going to want the same deal as everyone else) AND it should have it capable of being a
+   bit more complex where they could have both. HOWEVER, the default and BASE version should be a % of list price."
+   - Design: an `EarningsDeal` holds one or more **components**, each a percentage of the list price at purchase, a
+     percentage of margin, or a fixed amount per item. An item's earnings are the sum of the components.
+   - A deal attaches to a creator, a design or a line, plus a validity window. The most specific deal in force wins:
+     design, then line, then creator, then the store default (15% of list).
+   - Every earnings entry snapshots the deal and component amounts it used, so later changes never rewrite history.
+   - The publish-time margin check runs the full deal.
+   - This replaces the single `rateBps` / `basis` in decision 4 above (cl-03).
+3. **Payouts.** "Manual first, stripe connect next, and we also should tie in with squarespace and other payment systems
+   so that we could enable custom sign up with their own system or bank of preference."
+   - cl-05 (manual) comes first and cl-09 (Stripe Connect) is next in line. Before building cl-09 I still show the
+     current Stripe pricing and get a yes, per the paid-services rule.
+   - Each creator picks a **payout method** from the adapters the store enables. More payout rails go to the long-term
+     backlog (below).
+4. **NEAR = near-term priority.** Blockchain options go to the long-term backlog, including "our own blockchain escrow
+   option as we finish that off soon". That's the Dostal Tech escrow project (`mdostal/escrow`, Base chain; modes: bond,
+   classic, multi-party split, tracking).
+
+## Long-term vision (backlog beyond cl-10)
+- **More payout rails:** PayPal Payouts, Wise, Square, bank transfer (ACH/SEPA) through the creator's bank of choice,
+  and others behind the same `PayoutAdapter`. ("Squarespace" was named; Squarespace has no payout API I know of,
+  [not verified], so I'm reading it as "Square and similar systems". To be confirmed.)
+- **Richer deals:** advances recouped against earnings, minimum guarantees, volume tiers, time-boxed promo rates,
+  co-designer splits on one design.
+- **Escrow settlement:** settle creator earnings through the Dostal Tech escrow as a `PayoutAdapter`. Its multi-party
+  split mode fits co-designer and contest-prize splits. Testnet first; real funds wait on the escrow project's own legal
+  read (holding others' money can be money transmission).
+- **Other chain options to research:** stablecoin (USDC) payouts; on-chain provenance for a design (a hash of the
+  approved file and the creator, as proof of authorship); NEAR Protocol as an alternative chain. Research only. Nothing
+  is built without the owner's go.
+- **Sales contests and referral bonuses** (left out of v1 for legal and fraud reasons; they come back once there's a
+  legal read).
+- **Creator-run storefront themes** and custom domains per creator line.

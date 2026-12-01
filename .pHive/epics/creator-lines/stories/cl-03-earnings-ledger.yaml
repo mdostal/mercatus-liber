@@ -7,9 +7,8 @@ methodology: tdd
 depends_on: [cl-01-order-lines-and-refunds, cl-02-creators-designs-moderation]
 
 description: |
-  DesignProduct link {productId, designId, creatorId, rateBps, unitCostCents} (cost lives here, never on
-  Sku and never in public surfaces). EarningEntry keyed by (orderId, lineId): basis = listPriceAtPurchase x qty
-  (or margin when the store sets basis "margin"), status pending|available|held|paid|reversed|test. Subscribes to
+  EarningsDeal {id, scope creator|design|line, components [{kind: listPercent|marginPercent|fixedPerItem, value}], validFrom/To}; most specific deal in force wins (design > line > creator > store default 15% of list), components sum. DesignProduct link {productId, designId, creatorId, unitCostCents} (cost lives here, never on
+  Sku and never in public surfaces). EarningEntry keyed by (orderId, lineId): amount = sum of the deal's components (list price at purchase, margin, fixed per item) x qty, with the deal and component amounts snapshotted on the entry, status pending|available|held|paid|reversed|test. Subscribes to
   checkout.order.paid/refunded/disputed. Hold defaults to 60 days. Earnings from sandbox-mode orders are "test" and
   never payable; buyer email == creator email is flagged. reconcileEarnings(since) re-derives entries from paid
   orders idempotently (run by cron in the reference app). Monthly statements + CSV. Creator earnings view and admin
@@ -17,6 +16,7 @@ description: |
   price.
 
 acceptance_criteria:
+  - "Given a creator with a custom deal (e.g. 20% of list + $2 per item) and a design-level deal, then the design deal wins for that design, the creator deal elsewhere, and each entry records the deal it used"
   - "Given a paid order with a creator product, then exactly one entry per line accrues at the right rate, also after duplicate events"
   - "Given the paid handler failed, when reconcile runs, then the missing entries appear and nothing duplicates"
   - "Given a refund or a lost dispute, then a reversing entry appears; an open dispute holds the entry"

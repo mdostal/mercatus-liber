@@ -48,7 +48,7 @@ stories:
     complexity: medium
     depends_on: [cl-05-manual-payouts, cl-07-agents-and-marketing]
   - id: cl-09-stripe-connect-payouts
-    title: "(Blocked on owner) Stripe Connect payout adapter"
+    title: "Stripe Connect payout adapter (next after manual payouts)"
     complexity: high
     depends_on: [cl-05-manual-payouts]
   - id: cl-10-more-backends
