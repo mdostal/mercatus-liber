@@ -1,0 +1,53 @@
+id: cl-09-stripe-connect-payouts
+epic: creator-lines
+title: "(Blocked on owner) Stripe Connect payout adapter"
+status: blocked
+complexity: high
+methodology: tdd
+depends_on: [cl-05-manual-payouts]
+
+description: |
+  PayoutAdapter implementation on Stripe Connect (Express accounts: onboarding, KYC, 1099 e-filing).
+  Paid service: Stripe lists $2 per active account per month plus 0.25% + 25c per payout and $2.99 per e-filed 1099
+  (web, 2026-11-30; re-check). Do not start without the owner's explicit go.
+
+acceptance_criteria:
+  - "Given the owner's go, then creators onboard through Connect and a payout run creates transfers, idempotent per run"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/creator-lines/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/creator-lines/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/payments/src"
+  - file: "packages/creators/src/payouts.ts"
+
+metric:
+  applies: false
+  justification: "Plumbing or gated work whose observable outcome is covered by the acceptance criteria and by a downstream story's metric."
+
+notes: |
+  Planning only. Do not execute until the owner approves the creator-lines epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.

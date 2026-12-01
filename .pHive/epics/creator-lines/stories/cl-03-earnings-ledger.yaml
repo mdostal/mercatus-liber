@@ -1,0 +1,65 @@
+id: cl-03-earnings-ledger
+epic: creator-lines
+title: "Earnings ledger: accrue on paid, hold, reverse on refund/dispute, reconcile, statements"
+status: pending
+complexity: high
+methodology: tdd
+depends_on: [cl-01-order-lines-and-refunds, cl-02-creators-designs-moderation]
+
+description: |
+  DesignProduct link {productId, designId, creatorId, rateBps, unitCostCents} (cost lives here, never on
+  Sku and never in public surfaces). EarningEntry keyed by (orderId, lineId): basis = listPriceAtPurchase x qty
+  (or margin when the store sets basis "margin"), status pending|available|held|paid|reversed|test. Subscribes to
+  checkout.order.paid/refunded/disputed. Hold defaults to 60 days. Earnings from sandbox-mode orders are "test" and
+  never payable; buyer email == creator email is flagged. reconcileEarnings(since) re-derives entries from paid
+  orders idempotently (run by cron in the reference app). Monthly statements + CSV. Creator earnings view and admin
+  report. Publish-time check: a creator product can't publish when earnings at list price + unit cost exceed the
+  price.
+
+acceptance_criteria:
+  - "Given a paid order with a creator product, then exactly one entry per line accrues at the right rate, also after duplicate events"
+  - "Given the paid handler failed, when reconcile runs, then the missing entries appear and nothing duplicates"
+  - "Given a refund or a lost dispute, then a reversing entry appears; an open dispute holds the entry"
+  - "Given a sandbox order, then entries are marked test and excluded from payable balances"
+  - "Given a product whose earnings plus cost exceed its price, then publishing is refused with a clear code"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/creator-lines/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/creator-lines/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/creators/src/earnings.ts (new)"
+  - file: "packages/adapter-postgres/src"
+  - file: "packages/adapter-printful/src/catalog.ts (cost)"
+  - file: "apps/reference-storefront/app"
+
+metric:
+  applies: true
+  statement: "Paid demo orders containing creator products without a matching earnings entry after reconcile: 0, checked by a reconcile report."
+  owner: tester
+
+notes: |
+  Planning only. Do not execute until the owner approves the creator-lines epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.
