@@ -239,5 +239,20 @@
       "dev.ucp.shopping.checkout",
       "/demo/print-shop/ucp/v1"
     ]
+  },
+  {
+    "group": "agents",
+    "name": "broadleaf agents can shop",
+    "url": "https://commerce.mdostal.com/demo/broadleaf/mcp",
+    "post": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/list",
+      "params": {}
+    },
+    "expect": [
+      "add_to_cart",
+      "start_checkout"
+    ]
   }
 ]

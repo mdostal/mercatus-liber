@@ -58,4 +58,4 @@ public MCP endpoint (Streamable HTTP, no sign-in) and its own llms.txt. They run
 
 - The Print Shop: MCP https://commerce.mdostal.com/demo/print-shop/mcp, llms.txt https://commerce.mdostal.com/demo/print-shop/llms.txt
 - Northline Home Tech: MCP https://commerce.mdostal.com/demo/northline/mcp, llms.txt https://commerce.mdostal.com/demo/northline/llms.txt
-- Broadleaf & Co. (browse only for agents for now): MCP https://commerce.mdostal.com/demo/broadleaf/mcp, llms.txt https://commerce.mdostal.com/demo/broadleaf/llms.txt
+- Broadleaf & Co.: MCP https://commerce.mdostal.com/demo/broadleaf/mcp, llms.txt https://commerce.mdostal.com/demo/broadleaf/llms.txt

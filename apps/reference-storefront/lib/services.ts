@@ -156,6 +156,7 @@ import {
 } from "@mercatus-liber/adapter-mongodb";
 import {
   connectConvexAdapter,
+  connectConvexCartRepository,
   connectConvexCategoryRepository,
   connectConvexProductCategoryRepository,
 } from "@mercatus-liber/adapter-convex";
@@ -666,8 +667,11 @@ async function buildServices(demoSlug: DemoSlug): Promise<Services> {
           ? createSqliteProductCategoryRepository(sqliteDb)
           : createInMemoryProductCategoryRepository();
 
+  // Carts live with the store's catalog: Postgres, or Convex for a Convex store (Broadleaf),
+  // so they survive between serverless requests and agents can hold one.
+  const cartRepository = pgPool ? createPostgresCartRepository(pgPool) : convexUrl ? await connectConvexCartRepository(convexUrl) : null;
   const cart = createCartService({
-    repository: pgPool ? createPostgresCartRepository(pgPool) : createInMemoryCartRepository(),
+    repository: cartRepository ?? createInMemoryCartRepository(),
     skus: catalog,
     events,
   });
@@ -1460,7 +1464,7 @@ async function buildServices(demoSlug: DemoSlug): Promise<Services> {
     shipping,
     media,
     confirmSandboxPayment: sandboxPayments ? sandboxPayments.confirmSandboxPayment.bind(sandboxPayments) : null,
-    durableCarts: (pgPool !== null && pgPool !== undefined) || !process.env.VERCEL,
+    durableCarts: cartRepository !== null || !process.env.VERCEL,
     accountingSync,
   };
 }

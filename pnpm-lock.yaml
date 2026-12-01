@@ -389,6 +389,9 @@ importers:
 
   packages/adapter-convex:
     dependencies:
+      '@mercatus-liber/cart':
+        specifier: workspace:*
+        version: link:../cart
       '@mercatus-liber/core':
         specifier: workspace:*
         version: link:../core
