@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { lifecycle } from "@mercatus-liber/core";
+import { lifecycle, type Product } from "@mercatus-liber/core";
 import { SaleWindow } from "@mercatus-liber/storefront-ui";
 import { STORE_TIME_ZONE } from "../../../../../lib/store-time";
 import type { TierPricing } from "@mercatus-liber/bundles";
@@ -10,7 +10,7 @@ import { InteractionTracker } from "../../../../../components/interaction-tracke
 import { RecommendationShelf, resolvePdpRecommendations } from "../../../../../components/recommendation-shelf";
 import { PdpCustomizable } from "../../../../../components/pdp-customizable";
 import { addCustomizedToCartAction, addToCartAction, quoteCustomizationAction, submitReviewAction } from "../../../../../lib/actions";
-import { isDemoSlug } from "../../../../../lib/demos";
+import { isDemoSlug, type DemoSlug } from "../../../../../lib/demos";
 import { createCatalogView, productJsonLd } from "@mercatus-liber/agent-commerce";
 import { AGENT_SELLER_DETAILS, agentCommerceDeps } from "../../../../../lib/agent-commerce";
 import { breadcrumbList, JsonLd, type BreadcrumbItem } from "../../../../../lib/json-ld";
@@ -31,6 +31,31 @@ function truncateDescription(text: string): string {
   const truncated = text.slice(0, DESCRIPTION_MAX_LENGTH);
   const lastSpace = truncated.lastIndexOf(" ");
   return `${truncated.slice(0, lastSpace > 0 ? lastSpace : DESCRIPTION_MAX_LENGTH)}...`;
+}
+
+/**
+ * schema.org data for a product page, from the same catalog view the agent tools and the
+ * product feed use, so prices and stock agree everywhere. Best effort: a failure leaves
+ * the page without structured data rather than breaking it.
+ */
+async function structuredData(
+  demoSlug: DemoSlug,
+  product: Product,
+  url: string,
+  images: string[],
+  rating?: { average: number; count: number },
+): Promise<Record<string, unknown> | null> {
+  try {
+    const deps = await agentCommerceDeps(demoSlug);
+    const view = await createCatalogView(deps).toAgentProduct(product);
+    return productJsonLd({ ...view, url, images: images.map((image) => ({ url: image, alt: product.title })) }, deps.store, {
+      ...AGENT_SELLER_DETAILS,
+      ...(rating ? { rating } : {}),
+    });
+  } catch (error) {
+    console.error("[product page] structured data failed", error);
+    return null;
+  }
 }
 
 /**
@@ -119,22 +144,13 @@ export default async function ProductPage({
     const [palette, finishes, artStyles] = await Promise.all([customization.listPalette(), customization.listFinishTiers(), customization.listArtStyles()]);
     const productId = viewModel.product.id;
     // Made-to-order products get structured data too: the base price from the same catalog view agents use.
-    const customAgentDeps = await agentCommerceDeps(demoSlug);
     const customImages = (viewModel.product.images ?? [])
       .map((image) => resolveProductImageUrl(media, { images: [image] }))
       .filter((url): url is string => url !== null);
-    const customJsonLd = productJsonLd(
-      {
-        ...(await createCatalogView(customAgentDeps).toAgentProduct(viewModel.product)),
-        url: canonicalUrl(`/demo/${demoSlug}/products/${viewModel.product.slug}`),
-        images: customImages.map((url) => ({ url, alt: viewModel.product.title })),
-      },
-      customAgentDeps.store,
-      AGENT_SELLER_DETAILS,
-    );
+    const customJsonLd = await structuredData(demoSlug, viewModel.product, canonicalUrl(`/demo/${demoSlug}/products/${viewModel.product.slug}`), customImages);
     return (
       <>
-        <JsonLd data={customJsonLd} />
+        {customJsonLd && <JsonLd data={customJsonLd} />}
         <PdpCustomizable
           title={viewModel.product.title}
           description={viewModel.product.description}
@@ -271,14 +287,7 @@ export default async function ProductPage({
     .filter((url): url is string => url !== null);
   // The same view of the product the agent tools and the product feed use: sale prices,
   // stock and variants agree everywhere. A ProductGroup when it has variants.
-  const agentDeps = await agentCommerceDeps(demoSlug);
-  const agentProduct = await createCatalogView(agentDeps).toAgentProduct(viewModel.product);
-  const productJsonLdData = productJsonLd(
-    { ...agentProduct, url: productUrl, images: (productImages ?? []).map((url) => ({ url, alt: viewModel.product.title })) },
-    agentDeps.store,
-    // bare-basics epic: a rating only when the product has a real published review.
-    { rating: { average: ratingSummary.average, count: ratingSummary.count }, ...AGENT_SELLER_DETAILS },
-  );
+  const productJsonLdData = await structuredData(demoSlug, viewModel.product, productUrl, productImages ?? [], ratingSummary);
 
   const productCategories = await marketingCatalog.listCategoriesForProduct(viewModel.product.id);
   const breadcrumbItems: BreadcrumbItem[] = [{ name: "Home", url: canonicalUrl(`/demo/${demoSlug}`) }];
@@ -296,7 +305,7 @@ export default async function ProductPage({
 
   return (
     <>
-      <JsonLd data={productJsonLdData} />
+      {productJsonLdData && <JsonLd data={productJsonLdData} />}
       <JsonLd data={breadcrumbList(breadcrumbItems)} />
       <InteractionTracker eventName="product_viewed" properties={{ productId: viewModel.product.id, slug: viewModel.product.slug, ...(icid ? { icid } : {}) }} />
       {bundle ? (
