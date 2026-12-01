@@ -127,9 +127,12 @@ keys to get real behavior instead of a local stand-in.
 
 Every store is agent-ready by default ([Agent-ready stores](/agent-ready-stores)).
 
-- `AGENT_ACCESS` (optional): `off` (or `false`, `0`, `no`, `disabled`) turns off the store's
-  public MCP endpoint, `llms.txt` and MCP Server Card. Unset means on. On Vercel, redeploy for a
-  change to apply.
+- `AGENT_ACCESS` (optional): `off` (or `false`, `0`, `no`, `disabled`) turns off everything
+  agents use: the public MCP endpoint, `llms.txt`, the MCP Server Card, the product feed, and UCP
+  and ACP checkout sessions. Unset means on. On Vercel, redeploy for a change to apply.
+- `ACP_API_KEYS` (optional, secret): comma-separated keys issued to agent platforms for ACP
+  checkout. ACP is off until at least one is set. Keep them in the deployment's secret
+  environment, never in code.
 
 ## Keep-alive job (GitHub Actions)
 free-tier-resilience-and-keepalive epic (fr-03): `.github/workflows/keepalive.yml` runs daily

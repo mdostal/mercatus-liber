@@ -10,6 +10,8 @@ import {
   createCatalogView,
   customizationAgentHooks,
   createInMemoryIdempotencyStore,
+  acpDiscovery,
+  handleAcpRequest,
   handleUcpRequest,
   ucpProfile,
   productFeedJsonl,
@@ -719,6 +721,85 @@ describe("UCP checkout sessions", () => {
     expect((await handleUcpRequest(request(), deps, { basePath: "/ucp/v1", agentAccess: { ucp: false } })).status).toBe(404);
     expect((await handleUcpRequest(request(), deps, { basePath: "/ucp/v1", env: { AGENT_ACCESS: "off" } })).status).toBe(404);
     expect((await handleUcpRequest(request(), { ...deps, canShop: false }, { basePath: "/ucp/v1" })).status).toBe(404);
+  });
+});
+
+describe("ACP checkout sessions", () => {
+  const api = "https://shop.example/acp";
+  function acp(keys = ["k_live_agent"]) {
+    const built = buildDeps();
+    built.deps.urls.resumeCart = (id) => `https://shop.example/cart/resume?id=${id}`;
+    const idempotency = createInMemoryIdempotencyStore();
+    let n = 0;
+    const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+      const response = await handleAcpRequest(
+        new Request(`${api}${path}`, {
+          method,
+          headers: {
+            "content-type": "application/json",
+            authorization: "Bearer k_live_agent",
+            "api-version": "2026-04-17",
+            ...(method === "POST" ? { "idempotency-key": `idem-${++n}` } : {}),
+            ...headers,
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        }),
+        built.deps,
+        { basePath: "/acp", apiKeys: keys, idempotency },
+      );
+      return { status: response.status, body: (await response.json()) as Record<string, any> };
+    };
+    return { ...built, call };
+  }
+
+  it("advertises checkout in its discovery document", () => {
+    expect(acpDiscovery({ apiBaseUrl: `${api}/` })).toEqual({
+      protocol: { name: "acp", version: "2026-04-17", supported_versions: ["2026-04-17"] },
+      api_base_url: api,
+      transports: ["rest"],
+      capabilities: { services: ["checkout"] },
+    });
+  });
+
+  it("creates a session with positive discount totals and hands payment to the store's page", async () => {
+    const { call, deps } = acp();
+    deps.checkout.previewCheckout = async ({ couponCode }) =>
+      couponCode === "SAVE10"
+        ? { items: [{ skuId: "s1", quantity: 2, unitAmount: usd(2250) }], discountTotal: usd(500), total: usd(4500), appliedCode: "SAVE10" }
+        : { items: [{ skuId: "s1", quantity: 2, unitAmount: usd(2500) }], discountTotal: usd(0), total: usd(5000), appliedCode: null };
+    const created = await call("POST", "/checkout_sessions", { items: [{ id: "s1", quantity: 2 }], currency: "usd", capabilities: {}, discounts: { codes: ["save10"] } });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      status: "requires_escalation",
+      currency: "usd",
+      line_items: [{ item: { id: "s1", unit_amount: 2500 }, quantity: 2 }],
+      totals: [
+        { type: "subtotal", amount: 5000 },
+        { type: "discount", amount: 500, display_text: "Discount (SAVE10)" },
+        { type: "total", amount: 4500 },
+      ],
+      fulfillment_options: [],
+      capabilities: { payment: { handlers: [] } },
+    });
+    expect(created.body.continue_url).toBe(`https://shop.example/cart/resume?id=${created.body.id}`);
+    const paid = await call("POST", `/checkout_sessions/${created.body.id}`, { buyer: { email: "a@b.co" } });
+    expect(paid.body.continue_url.startsWith("https://pay.example/")).toBe(true);
+    const completed = await call("POST", `/checkout_sessions/${created.body.id}/complete`, { payment_data: { handler_id: "x", instrument: {} } });
+    expect(completed.body.messages[0]).toMatchObject({ code: "intervention_required", resolution: "requires_buyer_review" });
+  });
+
+  it("enforces keys, the API version and idempotency, and is off without keys", async () => {
+    const { call } = acp();
+    expect((await call("GET", "/checkout_sessions/x", undefined, { authorization: "Bearer wrong" })).status).toBe(401);
+    expect((await call("GET", "/checkout_sessions/x", undefined, { "api-version": "2025-01-01" })).body.code).toBe("unsupported_api_version");
+    expect((await call("POST", "/checkout_sessions", { items: [{ id: "s1" }] }, { "idempotency-key": "" })).body.code).toBe("idempotency_key_required");
+    const body = { line_items: [{ id: "s1", quantity: 1 }], currency: "usd", capabilities: {} };
+    const first = await call("POST", "/checkout_sessions", body, { "idempotency-key": "same" });
+    expect((await call("POST", "/checkout_sessions", body, { "idempotency-key": "same" })).body.id).toBe(first.body.id);
+    expect((await call("POST", "/checkout_sessions", { ...body, currency: "eur" }, { "idempotency-key": "same" })).status).toBe(422);
+    expect((await call("GET", "/checkout_sessions/nope")).status).toBe(404);
+    expect((await call("POST", "/checkout_sessions", { items: [{ id: "s3" }] })).status).toBe(400);
+    expect((await acp([]).call("GET", "/checkout_sessions/x")).status).toBe(404);
   });
 });
 

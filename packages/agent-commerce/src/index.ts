@@ -9,3 +9,4 @@ export * from "./feed.js";
 export * from "./customization-adapter.js";
 export * from "./ucp.js";
 export * from "./sessions.js";
+export * from "./acp.js";

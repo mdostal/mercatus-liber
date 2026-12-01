@@ -9,6 +9,8 @@ export interface AgentAccessOptions {
   mcp?: boolean;
   /** UCP checkout sessions (REST) and the /.well-known/ucp profile. Default true. */
   ucp?: boolean;
+  /** ACP checkout sessions. Default true, but they also need API keys issued to agent platforms. */
+  acp?: boolean;
   /** Most units of one item an agent may put in a cart line. Default 10. */
   maxQuantityPerLine?: number;
   /** Most lines an agent may put in one cart. Default 20. */
@@ -21,6 +23,7 @@ export interface ResolvedAgentAccess {
   discovery: boolean;
   mcp: boolean;
   ucp: boolean;
+  acp: boolean;
   maxQuantityPerLine: number;
   maxLinesPerCart: number;
 }
@@ -36,6 +39,7 @@ export function resolveAgentAccess(config: AgentAccessConfig, env: Record<string
     discovery: !off && options.discovery !== false,
     mcp: !off && options.mcp !== false,
     ucp: !off && options.ucp !== false,
+    acp: !off && options.acp !== false,
     maxQuantityPerLine: positiveInt(options.maxQuantityPerLine, 10),
     maxLinesPerCart: positiveInt(options.maxLinesPerCart, 20),
   };
