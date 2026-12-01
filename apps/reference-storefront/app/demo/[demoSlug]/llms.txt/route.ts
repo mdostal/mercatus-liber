@@ -7,7 +7,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ dem
   const { demoSlug } = await params;
   if (!isDemoSlug(demoSlug) || !agentAccess().discovery) return new Response("Not found", { status: 404 });
   const deps = await agentCommerceDeps(demoSlug);
-  return new Response(storeLlmsTxt(deps.store, deps.urls, { canShop: deps.canShop !== false }), {
+  return new Response(storeLlmsTxt(deps.store, deps.urls, { canShop: deps.canShop !== false, deps }), {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
   });
 }

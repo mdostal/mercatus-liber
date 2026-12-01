@@ -8,7 +8,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ dem
   const access = agentAccess();
   if (!isDemoSlug(demoSlug) || !access.discovery || !access.mcp) return new Response("Not found", { status: 404 });
   const deps = await agentCommerceDeps(demoSlug);
-  return Response.json(storeMcpServerCard(deps.store, deps.urls, { canShop: deps.canShop !== false }), {
+  return Response.json(storeMcpServerCard(deps.store, deps.urls, { canShop: deps.canShop !== false, deps }), {
     headers: { "cache-control": "public, max-age=300", "access-control-allow-origin": "*" },
   });
 }

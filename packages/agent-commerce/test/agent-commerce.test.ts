@@ -4,6 +4,8 @@ import type { Product, Sku } from "@mercatus-liber/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AGENT_TOOL_DEFINITIONS,
+  AgentInputError,
+  agentToolDefinitions,
   createAgentToolHandlers,
   createRateLimiter,
   handleAgentMcpRequest,
@@ -186,7 +188,7 @@ describe("MCP over HTTP", () => {
       }),
     );
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(AGENT_TOOL_DEFINITIONS.map((tool) => tool.name));
+    expect(tools.map((tool) => tool.name)).toEqual(AGENT_TOOL_DEFINITIONS.filter((tool) => !tool.requires).map((tool) => tool.name));
     const call = async (name: string, args: Record<string, unknown>) => {
       const result = await client.callTool({ name, arguments: args });
       expect(result.isError).toBeFalsy();
@@ -340,5 +342,128 @@ describe("discovery", () => {
     const none = (await tools.get_product!({ slug: "hoodie", options: { color: "Plaid" } })) as Out;
     expect(none.variants).toHaveLength(0);
     expect(none.note).toMatch(/No variant matches/);
+  });
+
+});
+
+describe("help tools", () => {
+  function withHelp() {
+    const built = buildDeps();
+    const { deps } = built;
+    deps.catalog.listCategories = async () => [
+      { id: "c1", slug: "hats", name: "Hats", kind: "category", url: "/c/hats" },
+      { id: "l1", slug: "spring", name: "Spring line", kind: "line" },
+    ];
+    deps.catalog.listProductIdsInCategory = async (key) => (key === "hats" || key === "c1" ? ["p1", "p3"] : key === "spring" ? [] : null);
+    deps.checkout.previewCheckout = async ({ couponCode }) =>
+      couponCode === "SAVE10"
+        ? { items: [{ skuId: "s1", quantity: 2, unitAmount: usd(2250) }], discountTotal: usd(500), total: usd(4500), appliedCode: "SAVE10" }
+        : { items: [{ skuId: "s1", quantity: 2, unitAmount: usd(2500) }], discountTotal: usd(0), total: usd(5000), appliedCode: null };
+    deps.checkout.estimateShipping = async ({ countryCode, postalCode }) =>
+      countryCode === "US" ? [{ label: "Standard", amount: usd(postalCode?.startsWith("9") ? 799 : 599), estimatedDays: 5 }] : [];
+    return { ...built, tools: createAgentToolHandlers(deps, resolveAgentAccess(undefined, {})) };
+  }
+
+  it("lists only the optional tools a store has hooks for", async () => {
+    const { deps } = buildDeps();
+    expect(agentToolDefinitions(true, [], deps).map((t) => t.name)).not.toContain("list_categories");
+    const { deps: helped } = withHelp();
+    const names = agentToolDefinitions(true, [], helped).map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(["list_categories", "check_discount_code", "estimate_shipping"]));
+    expect(names).not.toContain("get_customization_options");
+    expect(Object.keys(createAgentToolHandlers(deps, resolveAgentAccess(undefined, {})))).not.toContain("estimate_shipping");
+    expect(agentToolDefinitions(false, [], helped).map((t) => t.name)).not.toContain("check_discount_code");
+  });
+
+  it("lists categories and searches within one, staying in the store", async () => {
+    const { tools } = withHelp();
+    const { categories } = (await tools.list_categories!({})) as { categories: { id: string; url?: string; kind?: string }[] };
+    expect(categories.map((c) => c.id)).toEqual(["c1", "l1"]);
+    expect(categories[0]!.url).toBe("https://shop.example/c/hats");
+    const hats = (await tools.search_products!({ category: "hats" })) as { results: { slug: string }[] };
+    expect(hats.results.map((r) => r.slug)).toEqual(["dad-cap"]);
+    await expect(tools.search_products!({ category: "nope" })).rejects.toThrow(/No category/);
+    const { tools: plain } = { tools: createAgentToolHandlers(buildDeps().deps, resolveAgentAccess(undefined, {})) };
+    await expect(plain.search_products!({ category: "hats" })).rejects.toThrow(/doesn't filter by category/);
+  });
+
+  it("checks a discount code against the cart and estimates shipping", async () => {
+    const built = withHelp();
+    const { tools } = built;
+    const { cartId } = (await tools.add_to_cart!({ skuId: "s1", quantity: 2 })) as { cartId: string };
+    const good = (await tools.check_discount_code!({ cartId, code: "save10" })) as { valid: boolean; subtotal: { amount: number }; codeSaves: { amount: number } };
+    expect(good).toMatchObject({ code: "SAVE10", valid: true, subtotal: { amount: 4500 }, codeSaves: { amount: 500 } });
+    const bad = (await tools.check_discount_code!({ cartId, code: "NOPE" })) as { valid: boolean; subtotal: { amount: number } };
+    expect(bad).toMatchObject({ valid: false, subtotal: { amount: 5000 } });
+    const us = (await tools.estimate_shipping!({ cartId, countryCode: "us", postalCode: "94110" })) as { options: { price: { amount: number }; estimatedDays: number }[] };
+    expect(us.options).toEqual([{ label: "Standard", price: { amount: 799, currency: "USD", display: "$7.99" }, estimatedDays: 5 }]);
+    const de = (await tools.estimate_shipping!({ cartId, countryCode: "DE" })) as { options: unknown[]; note: string };
+    expect(de.options).toEqual([]);
+    expect(de.note).toMatch(/ships to US only/);
+    await expect(tools.start_checkout!({ cartId, email: "a@b.co", discountCode: "NOPE" })).rejects.toThrow(/doesn't apply/);
+    await tools.start_checkout!({ cartId, email: "a@b.co", discountCode: "save10" });
+    expect(built.startCheckout).toHaveBeenLastCalledWith(expect.objectContaining({ couponCode: "SAVE10" }));
+  });
+});
+
+describe("personalized products", () => {
+  function withCustomization() {
+    const built = buildDeps();
+    const { deps } = built;
+    const added: { cartId: string; choices: Record<string, unknown>; quantity: number; skuId: string | null }[] = [];
+    const carts = new Map<string, { id: string; items: { skuId: string; quantity: number; lineId?: string; customizationNote?: string; customization?: unknown }[] }>();
+    const baseGet = deps.cart.getCart;
+    deps.cart.getCart = async (id) => {
+      const base = await baseGet(id);
+      return base ? { ...base, items: [...base.items, ...(carts.get(id)?.items ?? [])] } : null;
+    };
+    deps.customization = {
+      describe: async (product) =>
+        product.slug === "dad-cap"
+          ? {
+              summary: "Embroidered name, up to 12 letters.",
+              fields: [
+                { id: "name", label: "Name", type: "text", required: true, maxLength: 12 },
+                { id: "thread", label: "Thread", type: "choice", choices: [{ id: "gold", label: "Gold", priceDelta: usd(300) }, { id: "navy", label: "Navy" }] },
+              ],
+            }
+          : null,
+      price: async ({ choices }) => {
+        if (typeof choices.name !== "string" || choices.name.length > 12) throw new AgentInputError("name: up to 12 letters.");
+        return { unitPrice: usd(choices.thread === "gold" ? 2800 : 2500), breakdown: [{ label: "Cap", amount: usd(2500) }], summary: `Name: ${choices.name}` };
+      },
+      addToCart: async (input) => {
+        added.push({ cartId: input.cartId, choices: input.choices, quantity: input.quantity, skuId: input.skuId });
+        const list = carts.get(input.cartId) ?? { id: input.cartId, items: [] };
+        list.items.push({ skuId: input.skuId ?? "s1", quantity: input.quantity, lineId: `line-${added.length}`, customization: input.choices });
+        carts.set(input.cartId, list);
+      },
+      summarize: async (line) => `Name: ${(line.customization as { name: string }).name}`,
+    };
+    return { ...built, added, tools: createAgentToolHandlers(deps, resolveAgentAccess(undefined, {})) };
+  }
+
+  it("describes options, prices choices on the store's side, and adds a personalized line", async () => {
+    const { tools, added } = withCustomization();
+    const options = (await tools.get_customization_options!({ slug: "dad-cap" })) as { customizable: boolean; fields: { choices?: { priceDelta?: { display: string } }[] }[] };
+    expect(options.customizable).toBe(true);
+    expect(options.fields[1]!.choices![0]!.priceDelta!.display).toBe("$3.00");
+    await expect(tools.add_to_cart!({ skuId: "s1" })).rejects.toThrow(/made to order/);
+    const price = (await tools.price_customization!({ slug: "dad-cap", customization: { name: "Sarah", thread: "gold" } })) as { unitPrice: { amount: number }; summary: string };
+    expect(price).toMatchObject({ unitPrice: { amount: 2800 }, summary: "Name: Sarah" });
+    await expect(tools.price_customization!({ slug: "dad-cap", customization: { name: "Bartholomew-the-Great" } })).rejects.toThrow(/12 letters/);
+    const cart = (await tools.add_to_cart!({ slug: "dad-cap", customization: { name: "Sarah" }, quantity: 2 })) as { lines: { lineId?: string; personalization?: string }[] };
+    expect(added).toEqual([{ cartId: expect.any(String), choices: { name: "Sarah" }, quantity: 2, skuId: null }]);
+    expect(cart.lines[0]).toMatchObject({ lineId: "line-1", personalization: "Name: Sarah" });
+    await expect(tools.add_to_cart!({ skuId: "s1", slug: "other-store-mug", customization: { name: "x" } })).rejects.toThrow(/isn't one of/);
+  });
+
+  it("sends site-only products to their page and refuses personalization where none is offered", async () => {
+    const built = withCustomization();
+    built.deps.customization!.describe = async () => ({ summary: "Upload a photo.", fields: [], siteOnly: true });
+    const tools = createAgentToolHandlers(built.deps, resolveAgentAccess(undefined, {}));
+    await expect(tools.add_to_cart!({ skuId: "s1" })).rejects.toThrow(/https:\/\/shop.example\/products\/dad-cap/);
+    const plain = createAgentToolHandlers(buildDeps().deps, resolveAgentAccess(undefined, {}));
+    await expect(plain.add_to_cart!({ slug: "dad-cap", customization: { name: "x" } })).rejects.toThrow(/doesn't take personalization/);
   });
 });

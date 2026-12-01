@@ -1,6 +1,6 @@
-import type { Product, Sku } from "@mercatus-liber/core";
+import type { Money, Product, Sku } from "@mercatus-liber/core";
 import type { ResolvedAgentAccess } from "./config.js";
-import type { AgentCommerceDeps, AgentExtraTool, AgentProduct, AgentVariant, ShopperOrder } from "./types.js";
+import type { AgentCommerceDeps, AgentExtraTool, AgentProduct, AgentVariant, ShopperCartLine, ShopperOrder } from "./types.js";
 
 /**
  * The shopper tools a public agent endpoint offers. Shopper tools only: nothing here
@@ -15,6 +15,8 @@ export interface AgentToolDefinition {
   inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean };
   /** True for tools that only read. */
   readOnly: boolean;
+  /** For optional tools: whether a store supplies what the tool needs. Listed only when it does. */
+  requires?: (deps: AgentCommerceDeps) => boolean;
 }
 
 export const AGENT_TOOL_DEFINITIONS: AgentToolDefinition[] = [
@@ -28,10 +30,15 @@ export const AGENT_TOOL_DEFINITIONS: AgentToolDefinition[] = [
   {
     name: "search_products",
     title: "Search products",
-    description: "Search the store's products by words. Returns each product's slug, title, short description and page URL. Leave query empty to list products.",
+    description:
+      "Search the store's products by words. Returns each product's slug, title, short description and page URL. Leave query empty to list products. Pass category (an id or slug from list_categories) to search within one.",
     inputSchema: {
       type: "object",
-      properties: { query: { type: "string", description: "Words to search for, e.g. 'embroidered cap'." }, limit: { type: "integer", minimum: 1, maximum: 50, default: 20 } },
+      properties: {
+        query: { type: "string", description: "Words to search for, e.g. 'embroidered cap'." },
+        category: { type: "string", description: "A category or line id or slug, from list_categories." },
+        limit: { type: "integer", minimum: 1, maximum: 50, default: 20 },
+      },
       additionalProperties: false,
     },
     readOnly: true,
@@ -55,11 +62,17 @@ export const AGENT_TOOL_DEFINITIONS: AgentToolDefinition[] = [
   {
     name: "add_to_cart",
     title: "Add to cart",
-    description: "Adds a variant to a cart. Omit cartId to start a new cart; keep the returned cartId for every later cart and checkout call.",
+    description:
+      "Adds a variant to a cart. Omit cartId to start a new cart; keep the returned cartId for every later cart and checkout call. For a made-to-order product, pass slug and customization (the buyer's choices, from get_customization_options); skuId is then optional.",
     inputSchema: {
       type: "object",
-      properties: { cartId: { type: "string" }, skuId: { type: "string" }, quantity: { type: "integer", minimum: 1, default: 1 } },
-      required: ["skuId"],
+      properties: {
+        cartId: { type: "string" },
+        skuId: { type: "string" },
+        slug: { type: "string", description: "The product, when adding a customized product without a skuId." },
+        quantity: { type: "integer", minimum: 1, default: 1 },
+        customization: { type: "object", description: "The buyer's choices by field id, for a made-to-order product." },
+      },
       additionalProperties: false,
     },
     readOnly: false,
@@ -114,6 +127,67 @@ export const AGENT_TOOL_DEFINITIONS: AgentToolDefinition[] = [
     readOnly: false,
   },
   {
+    name: "list_categories",
+    title: "Categories",
+    description: "The store's categories and product lines, with their ids and pages. Use an id or slug as search_products' category.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    readOnly: true,
+    requires: (deps) => typeof deps.catalog.listCategories === "function",
+  },
+  {
+    name: "get_customization_options",
+    title: "Personalization options",
+    description:
+      "What the buyer can choose for a made-to-order product (names, colors, finishes, measurements), with limits and price changes. Call before adding a customized product to the cart.",
+    inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false },
+    readOnly: true,
+    requires: (deps) => deps.customization !== undefined,
+  },
+  {
+    name: "price_customization",
+    title: "Price a personalization",
+    description: "The price of a made-to-order product with the buyer's choices, and how it was reached. Checks the choices without adding anything to a cart.",
+    inputSchema: {
+      type: "object",
+      properties: { slug: { type: "string" }, skuId: { type: "string" }, customization: { type: "object", description: "The buyer's choices by field id." } },
+      required: ["slug", "customization"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    requires: (deps) => deps.customization !== undefined,
+  },
+  {
+    name: "check_discount_code",
+    title: "Check a discount code",
+    description: "Whether a discount code applies to this cart, and the subtotal with it. Pass a code that works to start_checkout as discountCode.",
+    inputSchema: {
+      type: "object",
+      properties: { cartId: { type: "string" }, code: { type: "string" } },
+      required: ["cartId", "code"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    requires: (deps) => typeof deps.checkout.previewCheckout === "function",
+  },
+  {
+    name: "estimate_shipping",
+    title: "Estimate shipping",
+    description: "Shipping options and prices for the cart to a country (and postal code, when known), before checkout.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cartId: { type: "string" },
+        countryCode: { type: "string", description: "ISO country code, e.g. US." },
+        postalCode: { type: "string" },
+        region: { type: "string", description: "State or province code, e.g. CA." },
+      },
+      required: ["cartId", "countryCode"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+    requires: (deps) => typeof deps.checkout.estimateShipping === "function",
+  },
+  {
     name: "get_order_status",
     title: "Order status",
     description: "Status and items of an order. Needs the order id and the email used at checkout.",
@@ -136,11 +210,26 @@ export class AgentInputError extends Error {
 }
 
 /** Tools that change a cart or start an order; left out when a store can only be browsed. */
-export const SHOPPING_TOOL_NAMES = new Set(["add_to_cart", "get_cart", "update_cart_item", "remove_cart_item", "start_checkout", "get_order_status"]);
+export const SHOPPING_TOOL_NAMES = new Set([
+  "add_to_cart",
+  "get_cart",
+  "update_cart_item",
+  "remove_cart_item",
+  "check_discount_code",
+  "estimate_shipping",
+  "start_checkout",
+  "get_order_status",
+]);
 
-/** The tools a store offers: all of them, or the browsing ones when it can't hold a cart, plus its own. */
-export function agentToolDefinitions(canShop = true, extraTools: AgentExtraTool[] = []): AgentToolDefinition[] {
-  const builtIn = canShop ? AGENT_TOOL_DEFINITIONS : AGENT_TOOL_DEFINITIONS.filter((tool) => !SHOPPING_TOOL_NAMES.has(tool.name));
+/**
+ * The tools a store offers: the built-in ones (only the browsing ones when it can't hold
+ * a cart), the optional ones its hooks support, and its own. Without `deps`, optional
+ * tools are left out.
+ */
+export function agentToolDefinitions(canShop = true, extraTools: AgentExtraTool[] = [], deps?: AgentCommerceDeps): AgentToolDefinition[] {
+  const builtIn = AGENT_TOOL_DEFINITIONS.filter(
+    (tool) => (canShop || !SHOPPING_TOOL_NAMES.has(tool.name)) && (!tool.requires || (deps !== undefined && tool.requires(deps))),
+  ).map(({ requires: _requires, ...tool }) => tool);
   const extra = extraTools
     .filter((tool) => canShop || !tool.shopping)
     .map(({ name, title, description, inputSchema, readOnly }) => ({ name, title, description, inputSchema, readOnly }));
@@ -264,6 +353,54 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
     return found;
   };
 
+  const personalization = async (item: ShopperCartLine): Promise<{ personalization?: string }> => {
+    const summary = item.customization !== undefined && deps.customization?.summarize ? await deps.customization.summarize(item).catch(() => null) : null;
+    const text = summary ?? item.customizationNote ?? (item.customization !== undefined ? "Personalized" : null);
+    return text ? { personalization: text } : {};
+  };
+
+  const money = (m: Money) => ({ amount: m.amount, currency: m.currency, display: formatPrice(m.amount, m.currency) });
+
+  const choicesOf = (input: Record<string, unknown>): Record<string, unknown> | null => {
+    const raw = input.customization;
+    if (raw === undefined || raw === null) return null;
+    if (typeof raw !== "object" || Array.isArray(raw)) throw new AgentInputError("customization must be an object of the buyer's choices by field id.");
+    return raw as Record<string, unknown>;
+  };
+
+  /** The product's personalization options, refusing products a person must finish on the site. */
+  const customizationSpec = async (product: Product) => {
+    if (!deps.customization) return null;
+    const spec = await deps.customization.describe(product);
+    if (spec?.siteOnly) {
+      throw new AgentInputError(`${product.title} has to be personalized on its page. Send the buyer to ${urls.product(product.slug)}.`);
+    }
+    return spec;
+  };
+
+  /** A customized product, by skuId when given (which must be one of its variants) or by slug. */
+  const customizableProduct = async (input: Record<string, unknown>): Promise<{ product: Product; skuId: string | null }> => {
+    const skuId = typeof input.skuId === "string" && input.skuId.trim() ? input.skuId.trim() : null;
+    if (skuId) {
+      const { product } = await sellableSku(skuId);
+      if (typeof input.slug === "string" && input.slug.trim() && input.slug.trim() !== product.slug) {
+        throw new AgentInputError(`Variant "${skuId}" isn't one of "${input.slug.trim()}"'s variants.`);
+      }
+      return { product, skuId };
+    }
+    return { product: await productBySlug(requireString(input, "slug")), skuId: null };
+  };
+
+  /** The code as the store knows it and the pricing with it, or null when it doesn't apply. Buyers type codes in any case; stores often match exactly. */
+  const applyCode = async (cartId: string, code: string) => {
+    if (!checkout.previewCheckout) return null;
+    for (const attempt of [...new Set([code, code.toUpperCase()])]) {
+      const result = await checkout.previewCheckout({ cartId, couponCode: attempt }).catch(() => null);
+      if (result?.appliedCode) return { code: result.appliedCode, result };
+    }
+    return null;
+  };
+
   const describeCart = async (cartId: string) => {
     const found = await loadCart(cartId);
     const lines = await Promise.all(
@@ -278,10 +415,10 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
           options: sku?.identifyingAttributes ?? [],
           quantity: item.quantity,
           unitPrice: price ? { amount: price.amount, currency: price.currency, display: formatPrice(price.amount, price.currency) } : null,
+          ...(await personalization(item)),
         };
       }),
     );
-    const money = (m: { amount: number; currency: string }) => ({ amount: m.amount, currency: m.currency, display: formatPrice(m.amount, m.currency) });
     // What checkout will charge (automatic sales applied), when the store can say.
     const preview = checkout.previewCheckout && found.items.length > 0 ? await checkout.previewCheckout({ cartId: found.id }).catch(() => null) : null;
     if (preview) {
@@ -345,14 +482,23 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
     async search_products(input) {
       const text = typeof input.query === "string" ? input.query.trim() : "";
       const limit = typeof input.limit === "number" && input.limit > 0 ? Math.min(50, Math.floor(input.limit)) : 20;
-      const hits = await search.query(text ? { text } : {});
+      const category = typeof input.category === "string" && input.category.trim() ? input.category.trim() : null;
+      let inCategory: Set<string> | null = null;
+      if (category) {
+        if (!catalog.listProductIdsInCategory) throw new AgentInputError("This store doesn't filter by category. Search by words instead.");
+        const ids = await catalog.listProductIdsInCategory(category);
+        if (!ids) throw new AgentInputError(`No category "${category}". Use list_categories for the ids.`);
+        inCategory = new Set(ids);
+      }
+      // A category with no words lists the category itself, rather than filtering a search's first page.
+      const ids = inCategory && !text ? [...inCategory] : (await search.query(text ? { text } : {})).map((hit) => hit.id).filter((id) => !inCategory || inCategory.has(id));
       const results = [];
-      for (const hit of hits) {
+      for (const id of ids) {
         if (results.length >= limit) break;
-        const product = await visible(await catalog.getProduct(hit.id));
+        const product = await visible(await catalog.getProduct(id));
         if (product) results.push({ slug: product.slug, title: product.title, description: product.description, url: urls.product(product.slug) });
       }
-      return { query: text, results };
+      return { query: text, ...(category ? { category } : {}), results };
     },
 
     async get_product(input) {
@@ -365,14 +511,37 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
     },
 
     async add_to_cart(input) {
-      const skuId = requireString(input, "skuId");
       const quantity = quantityOf(input, 1);
       if (quantity === 0) throw new AgentInputError("quantity must be at least 1.");
-      await sellableSku(skuId);
+      const choices = choicesOf(input);
+      if (choices) {
+        if (!deps.customization) throw new AgentInputError("This store doesn't take personalization through an agent. Leave customization out.");
+        const { product, skuId } = await customizableProduct(input);
+        if (!(await customizationSpec(product))) throw new AgentInputError(`${product.title} isn't personalized. Add it with its skuId and no customization.`);
+        let cartId = typeof input.cartId === "string" && input.cartId.trim() ? input.cartId.trim() : null;
+        if (cartId) {
+          // Each personalized line is its own line.
+          if ((await loadCart(cartId)).items.length >= access.maxLinesPerCart) {
+            throw new AgentInputError(`A cart can hold ${access.maxLinesPerCart} different items through an agent.`);
+          }
+        } else {
+          cartId = (await cart.createCart()).id;
+        }
+        await deps.customization.addToCart({ cartId, product, skuId, choices, quantity });
+        return describeCart(cartId);
+      }
+      const skuId = requireString(input, "skuId");
+      const { product } = await sellableSku(skuId);
+      const spec = await customizationSpec(product);
+      if (spec && spec.required !== false) {
+        throw new AgentInputError(
+          `${product.title} is made to order. Call get_customization_options with slug "${product.slug}", then add_to_cart with the buyer's choices as customization.`,
+        );
+      }
       let cartId = typeof input.cartId === "string" && input.cartId.trim() ? input.cartId.trim() : null;
       if (cartId) {
         const existing = await loadCart(cartId);
-        const line = existing.items.find((item) => item.skuId === skuId);
+        const line = existing.items.find((item) => item.skuId === skuId && item.lineId === undefined);
         if (!line && existing.items.length >= access.maxLinesPerCart) {
           throw new AgentInputError(`A cart can hold ${access.maxLinesPerCart} different items through an agent.`);
         }
@@ -417,7 +586,14 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
       for (const item of found.items) await sellableSku(item.skuId);
       if (deps.unpaidOrderMinutes && checkout.expireUnpaidOrders) await checkout.expireUnpaidOrders({ olderThanMinutes: deps.unpaidOrderMinutes });
       const name = typeof input.name === "string" && input.name.trim() ? input.name.trim() : "";
-      const discountCode = typeof input.discountCode === "string" && input.discountCode.trim() ? input.discountCode.trim() : null;
+      const typedCode = typeof input.discountCode === "string" && input.discountCode.trim() ? input.discountCode.trim() : null;
+      let discountCode = typedCode;
+      if (typedCode && checkout.previewCheckout) {
+        // Refuse a code that won't apply, rather than charging full price without saying so.
+        const applied = await applyCode(cartId, typedCode);
+        if (!applied) throw new AgentInputError(`The discount code "${typedCode}" doesn't apply to this cart. Check it with check_discount_code, or check out without it.`);
+        discountCode = applied.code;
+      }
       const { order, redirectUrl } = await checkout.startCheckout({
         cartId,
         // Retrying the same cart returns the same order and link; a changed cart or code starts a new one,
@@ -440,6 +616,96 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
       };
     },
 
+    async list_categories() {
+      const categories = catalog.listCategories ? await catalog.listCategories() : [];
+      return {
+        categories: categories.map((category) => ({
+          id: category.id,
+          ...(category.slug ? { slug: category.slug } : {}),
+          name: category.name,
+          ...(category.kind ? { kind: category.kind } : {}),
+          ...(category.description ? { description: category.description } : {}),
+          ...(category.url ? { url: absolute(category.url) } : {}),
+        })),
+      };
+    },
+
+    async get_customization_options(input) {
+      const product = await productBySlug(requireString(input, "slug"));
+      const spec = await customizationSpec(product);
+      if (!spec) return { slug: product.slug, customizable: false, note: "This product isn't personalized. Add a variant with add_to_cart." };
+      return {
+        slug: product.slug,
+        customizable: true,
+        required: spec.required !== false,
+        summary: spec.summary,
+        fields: spec.fields.map((field) => ({
+          ...field,
+          ...(field.choices ? { choices: field.choices.map((choice) => ({ ...choice, ...(choice.priceDelta ? { priceDelta: money(choice.priceDelta) } : {}) })) } : {}),
+        })),
+        next: "Ask the buyer for their choices, check the price with price_customization, then call add_to_cart with slug and customization.",
+      };
+    },
+
+    async price_customization(input) {
+      const choices = choicesOf(input);
+      if (!choices || !deps.customization) throw new AgentInputError("customization is required.");
+      const { product, skuId } = await customizableProduct(input);
+      if (!(await customizationSpec(product))) throw new AgentInputError(`${product.title} isn't personalized.`);
+      const priced = await deps.customization.price({ product, skuId, choices });
+      return {
+        slug: product.slug,
+        unitPrice: money(priced.unitPrice),
+        ...(priced.breakdown ? { breakdown: priced.breakdown.map((line) => ({ label: line.label, amount: money(line.amount) })) } : {}),
+        ...(priced.summary ? { summary: priced.summary } : {}),
+        ...(priced.quoteRequired
+          ? { quoteRequired: true, note: `The store quotes this by hand, so it can't be checked out here. Send the buyer to ${urls.product(product.slug)}.` }
+          : {}),
+      };
+    },
+
+    async check_discount_code(input) {
+      const cartId = requireString(input, "cartId");
+      const code = requireString(input, "code");
+      const found = await loadCart(cartId);
+      if (found.items.length === 0 || !checkout.previewCheckout) throw new AgentInputError("Add something to the cart first.");
+      const without = await checkout.previewCheckout({ cartId });
+      const applied = await applyCode(cartId, code);
+      if (!applied) return { code, valid: false, subtotal: money(without.total), note: "That code doesn't apply to this cart." };
+      const withCode = applied.result;
+      const extra = withCode.discountTotal.amount - without.discountTotal.amount;
+      return {
+        code: applied.code,
+        valid: true,
+        subtotal: money(withCode.total),
+        codeSaves: money({ amount: Math.max(0, extra), currency: withCode.total.currency }),
+        note: `Pass "${applied.code}" to start_checkout as discountCode. Shipping is added at checkout.`,
+      };
+    },
+
+    async estimate_shipping(input) {
+      const cartId = requireString(input, "cartId");
+      const countryCode = requireString(input, "countryCode").toUpperCase();
+      const found = await loadCart(cartId);
+      if (found.items.length === 0 || !checkout.estimateShipping) throw new AgentInputError("Add something to the cart first.");
+      if (!shipsTo.includes(countryCode)) return { countryCode, options: [], note: `${store.name} ships to ${shipsTo.join(", ")} only.` };
+      const options = await checkout.estimateShipping({
+        cartId,
+        countryCode,
+        ...(typeof input.postalCode === "string" && input.postalCode.trim() ? { postalCode: input.postalCode.trim() } : {}),
+        ...(typeof input.region === "string" && input.region.trim() ? { region: input.region.trim() } : {}),
+      });
+      return {
+        countryCode,
+        options: options.map((option) => ({
+          label: option.label,
+          price: money(option.amount),
+          ...(option.estimatedDays ? { estimatedDays: option.estimatedDays } : {}),
+        })),
+        note: options.length ? "An estimate: the checkout page shows the final shipping and any tax." : "No shipping option for that address. The buyer can check on the cart page.",
+      };
+    },
+
     async get_order_status(input) {
       const orderId = requireString(input, "orderId");
       const email = requireString(input, "email").toLowerCase();
@@ -456,6 +722,7 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
     },
   };
   if (deps.canShop === false) for (const name of SHOPPING_TOOL_NAMES) delete handlers[name];
+  for (const tool of AGENT_TOOL_DEFINITIONS) if (tool.requires && !tool.requires(deps)) delete handlers[tool.name];
   for (const tool of deps.extraTools ?? []) {
     if (AGENT_TOOL_DEFINITIONS.some((builtIn) => builtIn.name === tool.name)) throw new Error(`agent-commerce: extra tool "${tool.name}" clashes with a built-in tool.`);
     if (deps.canShop === false && tool.shopping) continue;

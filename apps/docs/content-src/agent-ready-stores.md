@@ -28,8 +28,18 @@ On the shared demo these live under each store, e.g. `/demo/print-shop/mcp`.
 | `get_product` | One product: description, images, each option's values, and variants with `skuId`, price and availability. Big products return 50 variants at a time; `options` (e.g. `{"color":"Black","size":"M"}`) narrows to the one the buyer wants |
 | `add_to_cart` | Add a variant; starts a cart when there's no `cartId` |
 | `get_cart`, `update_cart_item`, `remove_cart_item` | Read and edit the cart. With `previewCheckout`, the subtotal is what checkout charges and `savings` says how much of the sale it already includes |
-| `start_checkout` | Creates the order and returns the store's checkout link for the buyer |
+| `start_checkout` | Creates the order and returns the store's checkout link for the buyer. A discount code that doesn't apply is refused, not silently dropped |
 | `get_order_status` | Status and items of an order, with the order id and the checkout email |
+
+A store that supplies the matching hook also gets these. A tool is listed only when its hook is
+there, so agents never see a tool the store can't answer:
+
+| Tool | Hook | What it does |
+|---|---|---|
+| `list_categories` | `catalog.listCategories` | Categories and product lines, with ids and pages. With `catalog.listProductIdsInCategory`, `search_products` takes a `category` |
+| `check_discount_code` | `checkout.previewCheckout` | Whether a code applies to the cart and what it saves. Tries the code as typed, then upper-cased, and returns the exact code to pass on |
+| `estimate_shipping` | `checkout.estimateShipping` | Shipping options and prices for the cart to a country and postal code |
+| `get_customization_options`, `price_customization` | `customization` | What a buyer can personalize on a made-to-order product, and its price. `add_to_cart` then takes `slug` and `customization` |
 
 Admin tools (products, content, stock, lines) are never on this endpoint. Operators get those
 from [`ai-interface`](/packages/ai-interface)'s server, which runs only where the operator starts it.
@@ -80,6 +90,13 @@ Each store describes itself and can add its own tools:
   agent's subtotal matches what checkout charges.
 - `catalog.availableUnits(skuId)`: units in stock, or `null` for made-to-order items, which then
   never read as sold out.
+- `customization`: made-to-order products (engraving, colors, measurements). `describe(product)`
+  returns the fields a buyer fills in (choices with price changes, text with a length limit,
+  numbers with a range and unit), or `siteOnly: true` when a person has to finish it on the
+  product page (an upload, say). `price` and `addToCart` validate and price on the store's server,
+  the same path its product page uses, so an agent never sets a price. Throw `AgentInputError`
+  with a message the agent can pass on when a choice is wrong. Each personalized line is its own
+  cart line, and `get_cart` shows its `personalization`.
 - `extraTools`: the store's own shopper-safe tools (an engraving preview, a made-to-order queue
   date). They're public like the rest, and a name that clashes with a built-in tool is refused.
 

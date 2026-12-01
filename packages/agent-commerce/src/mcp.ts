@@ -22,7 +22,7 @@ export function createShopperMcpServer(deps: AgentCommerceDeps, access: Resolved
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: agentToolDefinitions(deps.canShop !== false, deps.extraTools).map((tool) => ({
+    tools: agentToolDefinitions(deps.canShop !== false, deps.extraTools, deps).map((tool) => ({
       name: tool.name,
       title: tool.title,
       description: tool.description,
