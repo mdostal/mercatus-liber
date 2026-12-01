@@ -282,6 +282,7 @@ vi.mock("@mercatus-liber/adapter-convex", async () => {
       connectConvexProductCategoryRepositoryMock(convexUrl);
       return createInMemoryProductCategoryRepository();
     },
+    connectConvexCartRepository: async () => (await import("@mercatus-liber/cart")).createInMemoryCartRepository(),
   };
 });
 
