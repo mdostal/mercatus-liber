@@ -1,4 +1,6 @@
 import { createConvexCustomizationRepositories, type ConvexCustomizationRepositories } from "./customization.js";
+import type { CartRepository } from "@mercatus-liber/cart";
+import { createConvexCartRepository } from "./carts.js";
 import type {
   CatalogPersistenceAdapter,
   Product,
@@ -279,3 +281,9 @@ export async function connectConvexCustomizationRepositories(convexUrl: string):
 
 export { createConvexProviderCatalogMappingRepository } from "./provider-catalog-mappings.js";
 export { createConvexStoreApiKeyRepository } from "./store-api-keys.js";
+export { createConvexCartRepository };
+
+/** Carts in Convex, so they survive between serverless requests. Deploy convex-functions/carts.ts first. */
+export async function connectConvexCartRepository(convexUrl: string): Promise<CartRepository> {
+  return createConvexCartRepository(await connectConvexClient(convexUrl));
+}

@@ -94,6 +94,12 @@ export default defineSchema({
     target: v.string(),
   }).index("by_sku_and_provider", ["skuId", "provider"]),
 
+  // Shopper carts, one document each (the cart as JSON). See carts.ts.
+  carts: defineTable({
+    externalId: v.string(),
+    value: v.string(),
+    updatedAt: v.string(),
+  }).index("by_external_id", ["externalId"]),
   // @mercatus-liber/store-api keys, hashed. See storeApiKeys.ts.
   storeApiKeys: defineTable({
     externalId: v.string(),

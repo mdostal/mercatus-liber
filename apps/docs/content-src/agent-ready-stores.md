@@ -290,11 +290,14 @@ npx @modelcontextprotocol/inspector
 # URL: https://commerce.mdostal.com/demo/print-shop/mcp
 ```
 
-The sample stores run in test mode, so no real payment is taken. Broadleaf is browse-only for
-agents until its carts are stored durably.
+The sample stores run in test mode, so no real payment is taken. Each keeps its carts with its
+catalog (Postgres for The Print Shop and Northline, Convex for Broadleaf), so agents can shop all
+three.
 
 ## What's next
 
-More help tools (categories, lines, discount codes, shipping estimates, made-to-order options),
-fuller structured data and a product feed, then the agent checkout standards: UCP first, then ACP.
-Agents paying without a page (delegated payment tokens) stays off until a store opts in.
+- Agents paying without a page (delegated payment, e.g. Stripe's Shared Payment Tokens) stays off
+  until a store opts in. It would let UCP and ACP sessions complete inside the agent.
+- The UCP MCP binding and catalog capabilities, and checking a platform's `UCP-Agent` profile.
+- A shared rate-limit and idempotency store in the store's own database, so limits hold across
+  serverless instances.

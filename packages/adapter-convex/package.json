@@ -23,6 +23,7 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@mercatus-liber/cart": "workspace:*",
     "@mercatus-liber/core": "workspace:*",
     "@mercatus-liber/customization": "workspace:*",
     "@mercatus-liber/fulfillment": "workspace:*",

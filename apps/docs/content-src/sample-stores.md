@@ -24,7 +24,7 @@ Each store is agent-ready ([Agent-ready stores](/agent-ready-stores)). Point an 
 |---|---|---|---|
 | The Print Shop | `https://commerce.mdostal.com/demo/print-shop/mcp` | [llms.txt](https://commerce.mdostal.com/demo/print-shop/llms.txt) | browse, cart, check out |
 | Northline Home Tech | `https://commerce.mdostal.com/demo/northline/mcp` | [llms.txt](https://commerce.mdostal.com/demo/northline/llms.txt) | browse, cart, check out |
-| Broadleaf & Co. | `https://commerce.mdostal.com/demo/broadleaf/mcp` | [llms.txt](https://commerce.mdostal.com/demo/broadleaf/llms.txt) | browse only (carts aren't durable on its backend yet) |
+| Broadleaf & Co. | `https://commerce.mdostal.com/demo/broadleaf/mcp` | [llms.txt](https://commerce.mdostal.com/demo/broadleaf/llms.txt) | browse, cart, check out |
 
 They run in test mode, so checkout takes no real payment. The scheduled sample check calls the
 Print Shop and Northline endpoints every 6 hours.
