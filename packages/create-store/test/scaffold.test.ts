@@ -75,4 +75,16 @@ describe("scaffoldStore", () => {
     const packageJsonExists = await readFile(path.join(targetDir, "package.json"), "utf8").catch(() => null);
     expect(packageJsonExists).toBeNull();
   });
+
+  it("makes the store agent-ready by default, browse-only until checkout is wired", async () => {
+    await scaffoldStore({ targetDir, storeName: "my-shop", adapter: "sqlite", theme: "classic", plugins: [] });
+    const packageJson = JSON.parse(await readFile(path.join(targetDir, "package.json"), "utf8"));
+    expect(packageJson.dependencies["@mercatus-liber/agent-commerce"]).toBe("^0.1.0");
+    const agentTs = await readFile(path.join(targetDir, "agent.ts"), "utf8");
+    expect(agentTs).toContain("export const agentRoutes = createAgentRoutes(agentDeps");
+    expect(agentTs).toContain('name: "my-shop"');
+    expect(agentTs).toContain("canShop: false");
+    expect(agentTs).toContain("AGENT_ACCESS=off");
+  });
 });
+

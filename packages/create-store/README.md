@@ -39,6 +39,20 @@ Every flag is parsed as `--key value` pairs (`src/cli.ts`'s `parseArgs`); there 
 (boolean, no-value) form and no `-h`/`--help` flag -- running with no arguments, or with a
 required flag missing, prints the usage string above to stderr and exits with status 1.
 
+## Agent access, on by default
+
+Every scaffolded store is agent-ready: the generated `agent.ts` exports `agentRoutes`, a handler
+for `/mcp`, `/llms.txt`, `/.well-known/mcp.json`, `/feed.jsonl` and UCP checkout
+(`@mercatus-liber/agent-commerce`'s `createAgentRoutes`). Mount it ahead of your own routes; it
+returns `null` for any other path. AI agents can then find the store, browse it and answer
+questions about it.
+
+It starts browse-only (`canShop: false`), because a new store has no checkout and keeps carts in
+memory. Wire `@mercatus-liber/checkout-orders` and a database-backed cart repository, pass the
+checkout service in `agent.ts`, and set `canShop: true` to let agents fill carts and hand buyers a
+checkout link. Set `STORE_URL` to the store's public address. Turn it all off with
+`AGENT_ACCESS=off`. See the [agent-ready stores guide](../../apps/docs/content-src/agent-ready-stores.md).
+
 ## The three adapter choices
 
 Each adapter needs its own environment variables once you actually run the scaffolded store --

@@ -6,7 +6,8 @@ description: Provision a new Mercatus Liber store by running the create-store CL
 ## Overview
 
 `@mercatus-liber/create-store` is a real, working CLI that scaffolds a new store directory
-(`package.json`, a starter `services.ts`, and a `mercatus-liber.config.json` manifest). It is
+(`package.json`, a starter `services.ts`, an `agent.ts` that makes the store agent-ready, and a
+`mercatus-liber.config.json` manifest). It is
 not published to npm yet, so it must be run from inside this monorepo checkout. Its generated
 `services.ts` only wires catalog/cart/theming -- CMS/payments/inventory/analytics/ai-interface
 wiring is a manual follow-up. This procedure has been dry-run end to end (scaffold, install,
@@ -42,7 +43,7 @@ node packages/create-store/dist/cli.js <store-name> --adapter <sqlite|postgres|s
 ```
 
 The build step is cheap to re-run even if `dist/` already exists (confirms you're running current
-source). The CLI writes `package.json`, `services.ts`, and `mercatus-liber.config.json` into
+source). The CLI writes `package.json`, `services.ts`, `agent.ts`, and `mercatus-liber.config.json` into
 `<dir>` and prints a one-line confirmation. It refuses to scaffold into a non-empty directory
 (fails with `TargetDirNotEmptyError`) -- pick an empty or new path.
 
@@ -93,7 +94,7 @@ c. **Add a minimal `tsconfig.json`** (the scaffold doesn't include one either) -
        "forceConsistentCasingInFileNames": true,
        "noEmit": true
      },
-     "include": ["services.ts"]
+     "include": ["services.ts", "agent.ts"]
    }
    ```
 
@@ -122,6 +123,10 @@ Tell the human:
   - `shopify` -- `SHOPIFY_SHOP` and `SHOPIFY_ACCESS_TOKEN` (both required; unset fails at
     runtime the first time the adapter is used, since both are non-null-asserted in the
     generated code).
+- That the store is agent-ready by default (`agent.ts` exports `agentRoutes` for `/mcp`,
+  `/llms.txt`, `/feed.jsonl` and UCP), but browse-only for agents until checkout and a durable
+  cart repository are wired and `canShop: true` is set. `STORE_URL` sets its public address;
+  `AGENT_ACCESS=off` turns agent access off.
 - That the scaffold only wires catalog/cart/theming. Checkout/payments, CMS, inventory,
   analytics, and AI-interface wiring are a **manual follow-up** the human (or the agent, on
   request) adds to the generated `services.ts` by hand, using
