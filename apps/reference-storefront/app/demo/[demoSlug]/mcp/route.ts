@@ -1,5 +1,5 @@
 import { handleAgentMcpRequest } from "@mercatus-liber/agent-commerce";
-import { AGENT_ACCESS_CONFIG, agentCommerceDeps, agentRateLimit } from "../../../../lib/agent-commerce";
+import { AGENT_ACCESS_CONFIG, agentCommerceDeps, agentLimits } from "../../../../lib/agent-commerce";
 import { isDemoSlug } from "../../../../lib/demos";
 
 /**
@@ -11,7 +11,7 @@ import { isDemoSlug } from "../../../../lib/demos";
 async function handle(request: Request, { params }: { params: Promise<{ demoSlug: string }> }): Promise<Response> {
   const { demoSlug } = await params;
   if (!isDemoSlug(demoSlug)) return new Response("Not found", { status: 404 });
-  return handleAgentMcpRequest(request, await agentCommerceDeps(demoSlug), { agentAccess: AGENT_ACCESS_CONFIG, env: process.env, allow: agentRateLimit });
+  return handleAgentMcpRequest(request, await agentCommerceDeps(demoSlug), { agentAccess: AGENT_ACCESS_CONFIG, env: process.env, ...(await agentLimits(demoSlug)) });
 }
 
 export const dynamic = "force-dynamic";

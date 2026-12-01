@@ -33,10 +33,10 @@ pipeline. Protocol details (MCP today; UCP and ACP later) stay inside this packa
 changes touch one place.
 
 ## Open questions
-- A shared rate-limit store for serverless deployments (a free option, such as the store's own
-  database, before any paid service).
-- UCP sessions are carts handed off at `continue_url`; a session that pays without a page needs
-  delegated payment (below). The UCP MCP binding and catalog capabilities are not built yet.
+- Shared rate-limit and idempotency stores exist for Postgres (`adapter-postgres`); other
+  databases still count per instance.
+- UCP and ACP sessions are carts handed off at `continue_url`; a session that pays without a page
+  needs delegated payment (below). The UCP MCP binding and catalog capabilities are not built yet.
 - Delegated payment (e.g. Stripe Shared Payment Tokens, in preview): per-store opt-in, and the tax
   and address handling the hosted page does today.
 

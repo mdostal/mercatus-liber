@@ -25,6 +25,7 @@ You own the `pg.Pool`. `createPostgresAdapter` runs its schema DDL on startup us
 - Merchandising: `createPostgresPromotionRepository`, `createPostgresBundleRepository`, `createPostgresRecommendationRepository`, `createPostgresCampaignRepository`, `createPostgresStorefrontViewRepository`, `createPostgresServiceAreaRepository`, `createPostgresServiceAreaProductRepository`.
 - Community: `createPostgresReviewRepository`, `createPostgresGoalRepository`, `createPostgresGoalVoteRepository`.
 - Operations: `createPostgresBiEventLogRepository`, `createPostgresWebhookSubscriptionStore`, `createPostgresWebhookDeliveryLogStore`.
+- Agents: `createPostgresRateLimitStore` and `createPostgresIdempotencyStore`, for `@mercatus-liber/agent-commerce`'s rate limit and UCP/ACP replays, shared across serverless instances.
 
 Inventory lives in `@mercatus-liber/adapter-postgres-inventory`.
 
