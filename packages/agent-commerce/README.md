@@ -11,7 +11,10 @@ checkout link. **On by default.** A store turns it off with `agentAccess: false`
 
 - **A public MCP endpoint** (Streamable HTTP, stateless, no sign-in) with shopper tools only:
   `get_store_info`, `search_products`, `get_product`, `add_to_cart`, `get_cart`,
-  `update_cart_item`, `remove_cart_item`, `start_checkout`, `get_order_status`. Admin tools
+  `update_cart_item`, `remove_cart_item`, `start_checkout`, `get_order_status`. Optional help
+  tools appear when the store supplies their hooks: `list_categories`, `check_discount_code`,
+  `estimate_shipping`, and `get_customization_options` / `price_customization` for made-to-order
+  products (see the [agent-ready stores guide](../../apps/docs/content-src/agent-ready-stores.md)). Admin tools
   (products, content, stock) aren't registered on it at all; they stay on the operator's own
   server in [`ai-interface`](../ai-interface/README.md).
 - **`llms.txt`** describing the store, its policies and how to shop it with an agent.

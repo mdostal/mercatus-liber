@@ -48,6 +48,22 @@ export interface ShopperCatalog {
    * list price. Without it agents quote list prices, which overstate sale items.
    */
   salePrice?(sku: Sku): Promise<Money | null>;
+  /** The store's categories and product lines. Turns on list_categories and the category filter in search_products. */
+  listCategories?(): Promise<AgentCategory[]>;
+  /** Product ids in a category or line, by its id or slug; null when there's no such category. Needed for the category filter. */
+  listProductIdsInCategory?(idOrSlug: string): Promise<string[] | null>;
+}
+
+/** A category or product line a shopper can browse. */
+export interface AgentCategory {
+  id: string;
+  slug?: string;
+  name: string;
+  description?: string;
+  /** "category", "line" or "collection": whatever the store calls its groupings. */
+  kind?: string;
+  /** Its page on the store, absolute. */
+  url?: string;
 }
 
 export interface ShopperSearch {
@@ -59,6 +75,10 @@ export interface ShopperCartLine {
   quantity: number;
   priceSnapshot?: Money;
   lineId?: string;
+  /** The buyer's personalization as text, on customized lines. */
+  customizationNote?: string;
+  /** Structured choices on a made-to-order line; summarized by `customization.summarize` when given. */
+  customization?: unknown;
 }
 
 export interface ShopperCart {
@@ -101,6 +121,13 @@ export interface ShopperCheckout {
     total: Money;
     appliedCode?: string | null;
   }>;
+  /**
+   * Shipping options for the cart to a destination, before checkout. Turns on
+   * estimate_shipping. Return [] when the store can't ship there.
+   */
+  estimateShipping?(input: { cartId: string; countryCode: string; postalCode?: string; region?: string }): Promise<
+    { label: string; amount: Money; estimatedDays?: number | null }[]
+  >;
   /** Releases stock held by unpaid orders before starting a new one. Optional. */
   expireUnpaidOrders?(input: { olderThanMinutes: number }): Promise<string[]>;
 }
@@ -125,6 +152,60 @@ export interface AgentCommerceDeps {
   extraTools?: AgentExtraTool[];
   /** Minutes an unpaid order holds stock when the payment adapter never reports expiry. Omit when it does. */
   unpaidOrderMinutes?: number;
+  /** Made-to-order choices (engraving, colors, measurements). Turns on get_customization_options and price_customization. */
+  customization?: AgentCustomization;
+}
+
+/**
+ * How agents personalize made-to-order products. The store validates and prices every
+ * choice on its own server, the same way its product page does; an agent never sets a price.
+ * Throw AgentInputError with a message the agent can act on when a choice is invalid.
+ */
+export interface AgentCustomization {
+  /** What a buyer can choose for this product, or null when it isn't customizable. */
+  describe(product: Product): Promise<AgentCustomizationSpec | null>;
+  /** The unit price for these choices, with how it was reached. */
+  price(input: { product: Product; skuId: string | null; choices: Record<string, unknown> }): Promise<AgentCustomizationPrice>;
+  /** Adds one customized line to the cart, priced on the server. */
+  addToCart(input: { cartId: string; product: Product; skuId: string | null; choices: Record<string, unknown>; quantity: number }): Promise<void>;
+  /** A short description of a customized cart line, e.g. "Name: Sarah, lid: gold". */
+  summarize?(line: ShopperCartLine): Promise<string | null>;
+}
+
+export interface AgentCustomizationSpec {
+  /** One or two sentences on what can be personalized and how long it takes. */
+  summary: string;
+  fields: AgentCustomizationField[];
+  /** True when the product can't be added without choices. Default true. */
+  required?: boolean;
+  /** Set when a person must finish the order on the site (e.g. an upload). Agents then send the buyer to the product page. */
+  siteOnly?: boolean;
+}
+
+export interface AgentCustomizationField {
+  id: string;
+  label: string;
+  type: "choice" | "multi-choice" | "text" | "number" | "color" | "numbers";
+  required?: boolean;
+  description?: string;
+  choices?: { id: string; label: string; priceDelta?: Money; available?: boolean }[];
+  min?: number;
+  max?: number;
+  /** For numbers, e.g. "mm". */
+  unit?: string;
+  maxLength?: number;
+  default?: unknown;
+  /** Show only when another field has one of these values, e.g. { field: "finish", values: ["ams"] }. */
+  when?: { field: string; values: string[] };
+}
+
+export interface AgentCustomizationPrice {
+  unitPrice: Money;
+  breakdown?: { label: string; amount: Money }[];
+  /** The store must quote this by hand; the line can't be checked out at a listed price. */
+  quoteRequired?: boolean;
+  /** Choices as the store understood them, in words, to read back to the buyer. */
+  summary?: string;
 }
 
 /** A product as an agent sees it. */

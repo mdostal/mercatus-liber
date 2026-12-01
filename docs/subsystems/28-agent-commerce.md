@@ -17,7 +17,9 @@ structurally like every other subsystem. Core (00) for shared types. No subsyste
 - Guard rails: quantity and line caps, store-chosen redirect URLs, the cart as the checkout key,
   redacted order status behind the checkout email, vague errors, a per-client rate limit.
 - On by default, with an off switch (`agentAccess: false`, `AGENT_ACCESS=off`).
-- Hooks for store-specific notes and tools.
+- Hooks for store-specific notes and tools, and optional help tools (categories, discount codes,
+  shipping estimates, made-to-order personalization), each listed only when the store supplies
+  its hook.
 
 ## Explicitly NOT this subsystem's job
 - Admin operations (subsystem 14).

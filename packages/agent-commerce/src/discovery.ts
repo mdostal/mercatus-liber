@@ -1,6 +1,6 @@
 import { AGENT_SERVER_NAME } from "./mcp.js";
 import { agentToolDefinitions } from "./tools.js";
-import type { AgentExtraTool, StoreProfile, StoreUrls } from "./types.js";
+import type { AgentCommerceDeps, AgentExtraTool, StoreProfile, StoreUrls } from "./types.js";
 
 /**
  * llms.txt for one store (https://llmstxt.org): what it sells, its policies, and how an
@@ -9,7 +9,7 @@ import type { AgentExtraTool, StoreProfile, StoreUrls } from "./types.js";
 export function storeLlmsTxt(
   store: StoreProfile,
   urls: Pick<StoreUrls, "mcp" | "cart">,
-  extra: { categories?: { name: string; url: string }[]; canShop?: boolean; extraTools?: AgentExtraTool[] } = {},
+  extra: { categories?: { name: string; url: string }[]; canShop?: boolean; extraTools?: AgentExtraTool[]; /** Lists the optional tools its hooks support. */ deps?: AgentCommerceDeps } = {},
 ): string {
   const canShop = extra.canShop !== false;
   const lines: string[] = [`# ${store.name}`, "", `> ${oneLine(store.description)}`, ""];
@@ -19,7 +19,7 @@ export function storeLlmsTxt(
     "## Shop with an agent",
     "",
     `- MCP endpoint (Streamable HTTP, no sign-in): ${urls.mcp}`,
-    `- Tools: ${agentToolDefinitions(canShop, extra.extraTools).map((tool) => tool.name).join(", ")}`,
+    `- Tools: ${agentToolDefinitions(canShop, extra.extraTools, extra.deps).map((tool) => tool.name).join(", ")}`,
     canShop
       ? "- Flow: search_products, get_product, add_to_cart, then start_checkout with the buyer's email. It returns a checkout link the buyer opens to confirm the address and pay."
       : "- Flow: search_products and get_product, then send the buyer to the product's url to buy. Agent carts aren't available on this store yet.",
@@ -45,7 +45,7 @@ export function storeLlmsTxt(
 export function storeMcpServerCard(
   store: StoreProfile,
   urls: Pick<StoreUrls, "mcp">,
-  options: { canShop?: boolean; extraTools?: AgentExtraTool[] } = {},
+  options: { canShop?: boolean; extraTools?: AgentExtraTool[]; /** Lists the optional tools its hooks support. */ deps?: AgentCommerceDeps } = {},
 ): Record<string, unknown> {
   const canShop = options.canShop !== false;
   return {
@@ -57,7 +57,7 @@ export function storeMcpServerCard(
     remotes: [{ type: "streamable-http", url: urls.mcp }],
     authentication: { required: false },
     capabilities: { tools: { listChanged: false } },
-    tools: agentToolDefinitions(canShop, options.extraTools).map((tool) => ({ name: tool.name, title: tool.title, description: tool.description })),
+    tools: agentToolDefinitions(canShop, options.extraTools, options.deps).map((tool) => ({ name: tool.name, title: tool.title, description: tool.description })),
     commerce: { currency: store.currency, shipsTo: store.shipsTo ?? [], checkout: canShop ? "hosted-link" : "on-site", sandbox: store.sandbox === true },
   };
 }

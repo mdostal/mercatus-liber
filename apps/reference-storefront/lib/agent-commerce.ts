@@ -2,11 +2,14 @@ import {
   createRateLimiter,
   resolveAgentAccess,
   type AgentAccessConfig,
+  type AgentCategory,
   type AgentCommerceDeps,
   type ResolvedAgentAccess,
 } from "@mercatus-liber/agent-commerce";
 import { salePriceFor, type StoreApiPromotion } from "@mercatus-liber/store-api";
 import { DEMO_REGISTRY, listProductsForDemo, type DemoSlug } from "./demos";
+import { listLinesForDemo } from "./lines";
+import { searchScope } from "./search-scope";
 import { getServicesForDemo } from "./services";
 import { canonicalUrl } from "./site-url";
 
@@ -43,6 +46,24 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
       .then((list) => list.map(({ demoSlug: _demoSlug, ...promotion }) => promotion as StoreApiPromotion)));
   const storeProductIds = () => (inStore ??= listProductsForDemo(services.catalog, demoSlug).then((products) => new Set(products.map((product) => product.id))));
 
+  // The same categories and lines the site's own navigation and search filters use. Loaded once per request.
+  let groupingList: Promise<AgentCategory[]> | null = null;
+  const loadGroupings = async (): Promise<AgentCategory[]> => {
+    const [categories, lines] = await Promise.all([services.marketingCatalog.listCategories({ demoSlug }), listLinesForDemo(services.catalog, demoSlug)]);
+    return [
+      ...categories.map((category) => ({
+        id: category.id,
+        slug: category.slug,
+        name: category.title,
+        kind: "category",
+        ...(category.description ? { description: category.description } : {}),
+        url: canonicalUrl(`${base}/category/${category.slug}`),
+      })),
+      ...lines.map(({ line }) => ({ id: line.id, slug: line.slug, name: line.hero?.title ?? line.name, kind: "line", url: canonicalUrl(`${base}/lines/${line.slug}`) })),
+    ];
+  };
+  const groupings = () => (groupingList ??= loadGroupings());
+
   return {
     store: {
       name: demo.displayName,
@@ -76,6 +97,14 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
       availableUnits: async (skuId) => {
         const level = await services.inventory.getStock(skuId);
         return level ? level.onHand - level.reserved : null;
+      },
+      listCategories: () => groupings(),
+      listProductIdsInCategory: async (key) => {
+        // Agents may pass an id or a slug; the site's scopes are by slug.
+        const found = (await groupings()).find((group) => group.id === key || group.slug === key);
+        if (!found) return null;
+        const scope = await searchScope(services, demoSlug, found.kind === "line" ? { line: found.slug } : { category: found.slug });
+        return scope ? scope.ids : null;
       },
     },
     search: services.search,
