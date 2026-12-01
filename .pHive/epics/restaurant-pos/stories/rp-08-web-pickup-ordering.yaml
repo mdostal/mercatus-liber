@@ -1,0 +1,56 @@
+id: rp-08-web-pickup-ordering
+epic: restaurant-pos
+title: "(Blocked: waits on Don) Web pickup ordering with time slots, plus agent ordering"
+status: blocked
+complexity: high
+methodology: tdd
+depends_on: [rp-05-kitchen-and-printing]
+
+description: |
+  Read the design's 'Revision after grill round 1' first; it overrides the proposal.
+  A pickup fulfillment option with time slots capped per slot; web menu from the web catalog with allergens and disclaimer;
+  paid web orders create kitchen tickets by pickup time. Agent commerce tools respect channel availability and slots.
+  Start only if Don wants online ordering in v1.
+
+acceptance_criteria:
+  - "Given a full slot, then checkout offers the next free one"
+  - "Given an agent order, then it gets a pickup slot and appears on the KDS at the right time"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/restaurant-pos/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/restaurant-pos/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/fulfillment/src"
+  - file: "packages/agent-commerce/src"
+  - file: "apps/reference-storefront/app"
+
+metric:
+  applies: false
+  justification: "Plumbing or gated work whose observable outcome is covered by the acceptance criteria and by a downstream story's metric."
+
+notes: |
+  Planning only. Do not execute until the owner approves the restaurant-pos epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.

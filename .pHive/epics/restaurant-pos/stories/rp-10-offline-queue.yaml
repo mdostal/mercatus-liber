@@ -1,0 +1,53 @@
+id: rp-10-offline-queue
+epic: restaurant-pos
+title: "(Later) Offline PoS queue, Android first"
+status: blocked
+complexity: high
+methodology: tdd
+depends_on: [rp-07-service-features]
+
+description: |
+  Read the design's 'Revision after grill round 1' first; it overrides the proposal.
+  Queue orders in IndexedDB from the last synced menu snapshot; device-scoped idempotency keys; server re-prices and taxes on
+  sync and flags differences; temporary order numbers replaced on sync; cash and external-terminal only. iOS limits (no
+  background sync, storage eviction) documented.
+
+acceptance_criteria:
+  - "Given Wi-Fi drops mid-service, then orders keep being taken and sync once with no duplicates when it returns"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/restaurant-pos/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/restaurant-pos/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/pos/src"
+
+metric:
+  applies: false
+  justification: "Plumbing or gated work whose observable outcome is covered by the acceptance criteria and by a downstream story's metric."
+
+notes: |
+  Planning only. Do not execute until the owner approves the restaurant-pos epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.
