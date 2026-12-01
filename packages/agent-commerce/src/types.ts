@@ -41,6 +41,8 @@ export interface StoreUrls {
    * which shows the buyer's own cart rather than the agent's.
    */
   resumeCart?(cartId: string): string;
+  /** The ACP REST base (handleAcpRequest), when the store serves one. */
+  acp?: string;
   /** The UCP REST endpoint, when the store serves one (handleUcpRequest). Listed in llms.txt and the profile. */
   ucp?: string;
   /** The store's product feed (JSON Lines), when it serves one. Listed in llms.txt. */

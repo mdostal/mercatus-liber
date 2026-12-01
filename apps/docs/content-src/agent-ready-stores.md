@@ -19,6 +19,7 @@ It's on unless the store turns it off. The code is
 | `/feed.jsonl` | A product feed: every variant with its price, sale price and stock, one JSON object per line |
 | `/.well-known/ucp` | A [UCP](https://ucp.dev) business profile pointing at the store's checkout sessions |
 | `/ucp/v1/checkout-sessions` | UCP checkout sessions over REST (create, get, update, complete, cancel) |
+| `/acp/checkout_sessions`, `/.well-known/acp.json` | ACP checkout sessions, once the store has issued keys to an agent platform |
 | `/cart/resume?id=…` | Opens a cart an agent built in the buyer's own browser |
 
 Product pages also carry schema.org structured data built from the same view: a `ProductGroup`
@@ -93,7 +94,27 @@ return Response.json(ucpProfile({ endpoint: "https://shop.example/ucp/v1" }));
 return handleUcpRequest(request, await agentDeps(), { basePath: "/ucp/v1", env: process.env, allow });
 ```
 
-Turn UCP off alone with `agentAccess: { ucp: false }`.
+Turn UCP off alone with `agentAccess: { ucp: false }`, and ACP with `{ acp: false }`.
+
+## ACP checkout sessions
+
+The [Agentic Commerce Protocol](https://www.agenticcommerce.dev) (API version 2026-04-17) is
+built the same way as UCP, at `/acp/checkout_sessions`, with its discovery document at
+`/.well-known/acp.json`. Two things make it different:
+
+- **It needs keys.** ACP agents authenticate with an `Authorization: Bearer` key the store issues
+  to the agent platform, so ACP is off (404) until the store passes `apiKeys`. The reference
+  storefront reads them from `ACP_API_KEYS` (comma-separated). It also needs `API-Version`, and
+  an `Idempotency-Key` on every POST (422 for the same key with a different body).
+- **Completing a purchase in the agent needs delegated payment**, which no store has turned on.
+  Until then a valid session is `requires_escalation`, `capabilities.payment.handlers` is empty,
+  and `continue_url` is where the buyer pays: the payment page with `buyer.email`, otherwise the
+  page that opens the agent's cart. `complete` says so with an `intervention_required` message.
+
+Totals follow ACP's conventions: positive amounts with `display_text`, the code's savings as a
+`discount` line, and the currency in lower case. Line items are accepted as `line_items` or as
+`items` (the spec's schema and its examples disagree). The product feed (above) is the other half
+of selling through ChatGPT; its rows say `is_eligible_checkout: false` until delegated payment is on.
 
 ## Turning it off
 

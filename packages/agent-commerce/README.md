@@ -27,6 +27,8 @@ checkout link. **On by default.** A store turns it off with `agentAccess: false`
   personalization tools.
 - **UCP checkout sessions** (`handleUcpRequest`, `ucpProfile`): the Universal Commerce
   Protocol's REST checkout, 2026-08-25. Buyers finish on the store's page at `continue_url`.
+- **ACP checkout sessions** (`handleAcpRequest`, `acpDiscovery`): the Agentic Commerce
+  Protocol's REST checkout, 2026-04-17. Off until the store issues API keys to an agent platform.
 
 ## How buying works
 

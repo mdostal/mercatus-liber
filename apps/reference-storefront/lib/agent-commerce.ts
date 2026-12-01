@@ -28,6 +28,17 @@ export function agentAccess(): ResolvedAgentAccess {
   return resolveAgentAccess(AGENT_ACCESS_CONFIG, process.env);
 }
 
+/**
+ * Keys issued to agent platforms for ACP checkout (comma-separated in ACP_API_KEYS). ACP is
+ * off until there's at least one: unlike MCP and UCP, its agents must authenticate.
+ */
+export function acpApiKeys(): string[] {
+  return (process.env.ACP_API_KEYS ?? "")
+    .split(",")
+    .map((key) => key.trim())
+    .filter(Boolean);
+}
+
 /** Per-instance brake on each client: 60 requests a minute (best effort on serverless). */
 export const agentRateLimit = createRateLimiter({ perMinute: 60 });
 
@@ -91,6 +102,7 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
       mcp: canonicalUrl(`${base}/mcp`),
       feed: canonicalUrl(`${base}/feed.jsonl`),
       ucp: canonicalUrl(`${base}/ucp/v1`),
+      acp: canonicalUrl(`${base}/acp`),
       resumeCart: (cartId) => canonicalUrl(`${base}/cart/resume?id=${encodeURIComponent(cartId)}`),
     },
     catalog: {
