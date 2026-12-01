@@ -27,6 +27,10 @@ keys to get real behavior instead of a local stand-in.
   Clerk-SDK behavior (not a bug) where an unauthenticated non-browser request to `/admin` — e.g.
   a bare `curl` with no `Accept: text/html`/`Sec-Fetch-Dest` headers — gets a genuine 404
   instead of a sign-in redirect.
+- `ADMIN_OPEN_VIEWER` — set to `on` only on a public demo. With Clerk, a signed-in account that
+  has no admin role (`publicMetadata.role`) gets **no** admin access by default; with this on, it
+  can browse the admin read-only, and buyers' names and addresses stay hidden from it. Unset on any
+  real store, and set the Clerk instance's sign-up mode to Restricted unless you want public sign-up.
 - `ADMIN_DEV_PASSWORD` — **local-development-only fallback, never a real security boundary.**
   Gates the dev-default admin adapter's single shared session cookie (see
   `packages/admin-auth/src/default-adapter.ts`): whatever value this is set to must match the

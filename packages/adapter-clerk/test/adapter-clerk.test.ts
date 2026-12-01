@@ -65,28 +65,38 @@ describe("createClerkAdminAuthAdapter", () => {
       expect((await adapter.getCurrentSession())?.role).toBe("owner");
     });
 
-    it("defaults to 'viewer' when publicMetadata.role is missing (fails closed, never a more-privileged default)", async () => {
+    it("gives no admin session when publicMetadata.role is missing (a Clerk account alone is not admin access)", async () => {
       const adapter = createClerkAdminAuthAdapter({
         auth: vi.fn(async () => ({ userId: "user_no_role" })),
         currentUser: vi.fn(async () => fakeUser({ id: "user_no_role", publicMetadata: {} })),
       });
 
-      expect((await adapter.getCurrentSession())?.role).toBe("viewer");
+      expect(await adapter.getCurrentSession()).toBeNull();
     });
 
-    it("defaults to 'viewer' when publicMetadata.role holds an invalid value (fails closed)", async () => {
+    it("gives no admin session when publicMetadata.role holds an invalid value", async () => {
       const adapter = createClerkAdminAuthAdapter({
         auth: vi.fn(async () => ({ userId: "user_bad_role" })),
         currentUser: vi.fn(async () => fakeUser({ id: "user_bad_role", publicMetadata: { role: "superadmin" } })),
       });
 
-      expect((await adapter.getCurrentSession())?.role).toBe("viewer");
+      expect(await adapter.getCurrentSession()).toBeNull();
     });
 
-    it("defaults to 'viewer' when publicMetadata itself is absent", async () => {
+    it("gives no admin session when publicMetadata itself is absent", async () => {
       const adapter = createClerkAdminAuthAdapter({
         auth: vi.fn(async () => ({ userId: "user_no_metadata" })),
         currentUser: vi.fn(async () => fakeUser({ id: "user_no_metadata", publicMetadata: undefined })),
+      });
+
+      expect(await adapter.getCurrentSession()).toBeNull();
+    });
+
+    it("gives unassigned users 'viewer' only when the store opts in (public demo), never more", async () => {
+      const adapter = createClerkAdminAuthAdapter({
+        auth: vi.fn(async () => ({ userId: "user_stranger" })),
+        currentUser: vi.fn(async () => fakeUser({ id: "user_stranger", publicMetadata: { role: "superadmin" } })),
+        unassignedRole: "viewer",
       });
 
       expect((await adapter.getCurrentSession())?.role).toBe("viewer");
@@ -110,7 +120,7 @@ describe("createClerkAdminAuthAdapter", () => {
   });
 
   describe("listAdminUsers", () => {
-    it("lists multiple users, correctly mapping valid, missing, and invalid role metadata", async () => {
+    it("lists only users with a valid role; unassigned sign-ups are not admins", async () => {
       const users: ClerkAdminBackendUsers = {
         getUserList: vi.fn(async () => ({
           data: [
@@ -129,9 +139,21 @@ describe("createClerkAdminAuthAdapter", () => {
 
       expect(result).toEqual([
         { userId: "user_owner", email: "user_owner@example.com", role: "owner" },
-        { userId: "user_missing_role", email: "user_missing_role@example.com", role: "viewer" },
-        { userId: "user_invalid_role", email: "user_invalid_role@example.com", role: "viewer" },
       ]);
+    });
+
+    it("pages through every Clerk user, not just the first page", async () => {
+      const page = (start: number, n: number) => Array.from({ length: n }, (_, i) => fakeUser({ id: `u${start + i}`, publicMetadata: { role: "viewer" } }));
+      const getUserList = vi.fn(async (params?: { limit?: number; offset?: number }) => ({
+        data: (params?.offset ?? 0) === 0 ? page(0, params?.limit ?? 10) : page(params?.limit ?? 10, 3),
+      }));
+      const users: ClerkAdminBackendUsers = { getUserList, updateUserMetadata: vi.fn() };
+      const adapter = createClerkAdminAuthAdapter({ users: vi.fn(async () => users) });
+
+      const result = await adapter.listAdminUsers();
+
+      expect(getUserList).toHaveBeenCalledTimes(2);
+      expect(result).toHaveLength((getUserList.mock.calls[0]![0]!.limit ?? 0) + 3);
     });
 
     it("returns an empty list when the mock user-list call returns no users", async () => {

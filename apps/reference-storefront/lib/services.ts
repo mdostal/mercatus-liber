@@ -557,8 +557,11 @@ async function buildServices(demoSlug: DemoSlug): Promise<Services> {
   // Clerk isn't actually configured (confirmed by reading @clerk/nextjs's
   // own source), so every one of those call sites must agree on the same
   // "is Clerk configured" check.
+  // A Clerk account alone is not admin access (sign-up may be public). A
+  // public demo can set ADMIN_OPEN_VIEWER=on so signed-in strangers browse
+  // the admin read-only; viewers never see buyers' personal details.
   const adminAuth: AdminAuthAdapter = process.env.CLERK_SECRET_KEY
-    ? createClerkAdminAuthAdapter()
+    ? createClerkAdminAuthAdapter({ unassignedRole: process.env.ADMIN_OPEN_VIEWER === "on" ? "viewer" : null })
     : createDevAdminAuthAdapter();
 
   // Real Postgres adapter when DATABASE_URL is configured; else real

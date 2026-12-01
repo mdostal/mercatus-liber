@@ -50,7 +50,7 @@ since it's what every local checkout runs against by default.
 
 | Package | Wraps | Status | Env var(s) to enable |
 |---|---|---|---|
-| `adapter-clerk` | Clerk's Next.js + Backend SDKs, as an `AdminAuthAdapter` | **Live in production**, gating `/admin` on all 3 demos. A real three-role model (owner/admin/viewer) stored in Clerk's own `publicMetadata`; a real test user has completed an interactive sign-in against production. | `CLERK_SECRET_KEY` + `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (both required — there is no separate non-`NEXT_PUBLIC_`-prefixed key this SDK version reads) |
+| `adapter-clerk` | Clerk's Next.js + Backend SDKs, as an `AdminAuthAdapter` | **Live in production**, gating `/admin` on all 3 demos. A real three-role model (owner/admin/viewer) stored in Clerk's own `publicMetadata`; a Clerk account with no role gets no admin access (opt-in `ADMIN_OPEN_VIEWER=on` for a public read-only demo); a real test user has completed an interactive sign-in against production. | `CLERK_SECRET_KEY` + `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (both required — there is no separate non-`NEXT_PUBLIC_`-prefixed key this SDK version reads) |
 
 Local dev fallback when Clerk isn't configured: `ADMIN_DEV_PASSWORD` / `ADMIN_VIEWER_PASSWORD`,
 a zero-infra single-session dev adapter — explicitly **never** a real security boundary.

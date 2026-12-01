@@ -44,7 +44,11 @@ rather than a browser should expect this and not mistake it for a regression.
 
 `setAdminUserRole` and `listAdminUsers` read and write Clerk's own `publicMetadata.role` on each Clerk `User` -- this package owns no user or role store of its own. That means an owner can also assign or change a user's admin role directly from **Clerk's own dashboard** (Users -> a user -> Metadata -> Public), not only through this repo's admin UI. Both paths edit the same field, so they stay in sync automatically.
 
-`getCurrentSession()` and `listAdminUsers()` resolve a role by reading `publicMetadata.role` and mapping it to one of `"owner" | "admin" | "viewer"`. If that field is missing, or holds anything other than one of those three exact strings, the role resolves to `"viewer"` -- fail **closed**, never to a more-privileged default. This matters because `publicMetadata` is arbitrary JSON a dashboard operator (or a bug) could leave empty or malformed; this package never treats that as license to grant elevated access.
+`getCurrentSession()` and `listAdminUsers()` resolve a role by reading `publicMetadata.role`. Only the three exact strings `"owner" | "admin" | "viewer"` count. **A Clerk account alone is not admin access:** if the field is missing or holds anything else, `getCurrentSession()` returns `null` (the reference storefront shows "No admin access"), and `listAdminUsers()` leaves that user out. This matters because Clerk sign-up can be public, and `publicMetadata` is arbitrary JSON a dashboard operator (or a bug) could leave empty or malformed.
+
+Grant a first role in Clerk's dashboard (Users -> a user -> Metadata -> Public: `{ "role": "owner" }`). After that, owners can manage roles from the admin's Users page.
+
+A public demo that wants strangers to browse the admin read-only can opt in with `createClerkAdminAuthAdapter({ unassignedRole: "viewer" })` (the reference storefront does this when `ADMIN_OPEN_VIEWER=on`). Viewers can't change anything, and the reference storefront hides buyers' names and addresses from them. Unless you mean to run a public demo, also set the Clerk instance's sign-up mode to Restricted.
 
 ## Testing gap: no live Clerk account in this environment
 
