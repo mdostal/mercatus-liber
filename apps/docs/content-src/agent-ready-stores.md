@@ -230,6 +230,19 @@ async function handle(request: Request) {
 export { handle as GET, handle as POST, handle as DELETE, handle as OPTIONS };
 ```
 
+Or serve every agent path from one handler, in any server that speaks `Request`/`Response`:
+
+```ts
+import { createAgentRoutes } from "@mercatus-liber/agent-commerce";
+
+export const agentRoutes = createAgentRoutes(agentDeps, { env: process.env, allow });
+// /mcp, /llms.txt, /.well-known/mcp.json, /feed.jsonl, /.well-known/ucp, /ucp/v1/*,
+// and ACP when you pass acpApiKeys. Returns null for any other path.
+const response = (await agentRoutes(request)) ?? (await yourOwnRoutes(request));
+```
+
+New stores from `create-mercatus-liber-store` come with this already, in `agent.ts`.
+
 `agentDeps()` returns an `AgentCommerceDeps`: the store profile, its absolute URLs, and its
 catalog, search, cart and checkout services. The real subsystem services fit as they are.
 Serve `storeLlmsTxt(...)` at `/llms.txt` and `storeMcpServerCard(...)` at

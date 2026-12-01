@@ -10,3 +10,4 @@ export * from "./customization-adapter.js";
 export * from "./ucp.js";
 export * from "./sessions.js";
 export * from "./acp.js";
+export * from "./routes.js";
