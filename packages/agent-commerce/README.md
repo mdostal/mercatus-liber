@@ -20,6 +20,11 @@ checkout link. **On by default.** A store turns it off with `agentAccess: false`
 - **`llms.txt`** describing the store, its policies and how to shop it with an agent.
 - **An MCP Server Card** for `/.well-known/mcp.json`, so agents find the endpoint without
   connecting first.
+- **A product feed** (`buildProductFeed`, `productFeedJsonl`) and **schema.org structured data**
+  for product pages (`productJsonLd`), from the same catalog view the tools use
+  (`createCatalogView`), so prices and stock agree everywhere.
+- **`customizationAgentHooks`**, which plugs `@mercatus-liber/customization` into the
+  personalization tools.
 
 ## How buying works
 

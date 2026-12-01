@@ -4,3 +4,6 @@ export * from "./tools.js";
 export * from "./mcp.js";
 export * from "./discovery.js";
 export * from "./rate-limit.js";
+export * from "./catalog-view.js";
+export * from "./feed.js";
+export * from "./customization-adapter.js";

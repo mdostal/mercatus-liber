@@ -8,7 +8,7 @@ import type { AgentCommerceDeps, AgentExtraTool, StoreProfile, StoreUrls } from 
  */
 export function storeLlmsTxt(
   store: StoreProfile,
-  urls: Pick<StoreUrls, "mcp" | "cart">,
+  urls: Pick<StoreUrls, "mcp" | "cart" | "feed">,
   extra: { categories?: { name: string; url: string }[]; canShop?: boolean; extraTools?: AgentExtraTool[]; /** Lists the optional tools its hooks support. */ deps?: AgentCommerceDeps } = {},
 ): string {
   const canShop = extra.canShop !== false;
@@ -24,6 +24,7 @@ export function storeLlmsTxt(
       ? "- Flow: search_products, get_product, add_to_cart, then start_checkout with the buyer's email. It returns a checkout link the buyer opens to confirm the address and pay."
       : "- Flow: search_products and get_product, then send the buyer to the product's url to buy. Agent carts aren't available on this store yet.",
     `- Cart page for the buyer: ${urls.cart}`,
+    ...(urls.feed ? [`- Product feed (JSON Lines, every variant with price and stock): ${urls.feed}`] : []),
     "",
   );
   if (extra.categories?.length) {

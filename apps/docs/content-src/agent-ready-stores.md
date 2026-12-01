@@ -16,6 +16,11 @@ It's on unless the store turns it off. The code is
 | `/mcp` | A public MCP endpoint (Streamable HTTP, no sign-in) with shopper tools only |
 | `/llms.txt` | What the store sells, its policies, and how an agent shops it |
 | `/.well-known/mcp.json` | An MCP Server Card, so agents find the endpoint without connecting first |
+| `/feed.jsonl` | A product feed: every variant with its price, sale price and stock, one JSON object per line |
+
+Product pages also carry schema.org structured data built from the same view: a `ProductGroup`
+with a `Product` per variant (color and size as `variesBy`), sale prices with the regular price as
+a `StrikethroughPrice`, stock, the seller and the return policy.
 
 On the shared demo these live under each store, e.g. `/demo/print-shop/mcp`.
 
@@ -97,8 +102,36 @@ Each store describes itself and can add its own tools:
   the same path its product page uses, so an agent never sets a price. Throw `AgentInputError`
   with a message the agent can pass on when a choice is wrong. Each personalized line is its own
   cart line, and `get_cart` shows its `personalization`.
+- Stores on `@mercatus-liber/customization` don't write `customization` by hand:
+  `customizationAgentHooks({ source, priceLine, addLine, defaultSkuId, defaultSelection, currency })`
+  turns its finishes, colored regions, options, art styles and measured settings into agent fields
+  (`finish`, `color:<region>`, `option:<id>`, `artStyle`, `name`, `param:<id>`). Anything the buyer
+  leaves out takes the store's defaults, the package's own messages ("crown: plaid isn't offered")
+  reach the agent, and a choice priced by hand is refused with a pointer to the product page.
 - `extraTools`: the store's own shopper-safe tools (an engraving preview, a made-to-order queue
   date). They're public like the rest, and a name that clashes with a built-in tool is refused.
+
+## Product feed and structured data
+
+```ts
+import { buildProductFeed, productFeedJsonl, productJsonLd, createCatalogView } from "@mercatus-liber/agent-commerce";
+
+// app/feed.jsonl/route.ts
+const rows = await buildProductFeed(await agentDeps(), { acceptsReturns: true, returnDays: 30 });
+return new Response(productFeedJsonl(rows), { headers: { "content-type": "application/jsonl" } });
+
+// a product page
+const deps = await agentDeps();
+const product = await createCatalogView(deps).toAgentProduct(catalogProduct);
+<JsonLd data={productJsonLd(product, deps.store, { rating })} />
+```
+
+The feed follows [OpenAI's product feed format](https://developers.openai.com/commerce/specs/feed):
+one row per variant, grouped with `group_id` and `variant_dict`, money as `"30.25 USD"`, and a
+`sale_price` when a sale is on. Rows from a demo store (`sandbox`) say `is_eligible_search: false`,
+so a test store never shows up as a real place to buy. `is_eligible_checkout` stays `false`: agent
+checkout here is a hosted link, not an in-chat checkout protocol. Set `urls.feed` and `llms.txt`
+lists the feed.
 
 ## Adding it to a store
 

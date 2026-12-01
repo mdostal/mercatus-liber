@@ -6,6 +6,11 @@ import {
   AGENT_TOOL_DEFINITIONS,
   AgentInputError,
   agentToolDefinitions,
+  buildProductFeed,
+  createCatalogView,
+  customizationAgentHooks,
+  productFeedJsonl,
+  productJsonLd,
   createAgentToolHandlers,
   createRateLimiter,
   handleAgentMcpRequest,
@@ -467,3 +472,167 @@ describe("personalized products", () => {
     await expect(plain.add_to_cart!({ slug: "dad-cap", customization: { name: "x" } })).rejects.toThrow(/doesn't take personalization/);
   });
 });
+
+describe("product feed and structured data", () => {
+  function catalogDeps() {
+    const { deps } = buildDeps();
+    const cap = product("p1", "dad-cap", { identifyingAttributeKeys: ["color", "size"], images: [{ url: "/img/cap.jpg", alt: "Cap" }, { url: "/img/cap-2.jpg", alt: "Back" }] } as Partial<Product>);
+    const mug = product("p5", "mug", { images: [{ url: "https://cdn.example/mug.jpg", alt: "Mug" }] } as Partial<Product>);
+    const bare = product("p6", "no-photo");
+    const skus = [
+      sku("s1", "p1", { identifyingAttributes: [{ key: "color", value: "Navy" }, { key: "size", value: "M" }] }),
+      sku("s7", "p1", { identifyingAttributes: [{ key: "color", value: "Navy" }, { key: "size", value: "L" }], price: usd(2700) }),
+      sku("s5", "p5", { price: usd(1200) }),
+      sku("s6", "p6"),
+    ];
+    const products = [cap, mug, bare, product("p3", "other-store-mug", { images: [{ url: "/x.jpg", alt: "x" }] } as Partial<Product>)];
+    deps.catalog = {
+      ...deps.catalog,
+      getProduct: async (id) => products.find((p) => p.id === id) ?? null,
+      getProductBySlug: async (slug) => products.find((p) => p.slug === slug) ?? null,
+      listSkusByProduct: async (id) => skus.filter((s) => s.productId === id),
+      availableUnits: async (id) => (id === "s7" ? 0 : null),
+      salePrice: async (s) => (s.id === "s1" ? usd(2000) : null),
+    };
+    deps.search = { query: async () => products.map((p) => ({ id: p.id, title: p.title, description: p.description })) };
+    return deps;
+  }
+
+  it("lists every variant a shopper can see, in the feed's format", async () => {
+    const deps = catalogDeps();
+    const rows = await buildProductFeed(deps, { returnPolicyUrl: "https://shop.example/returns", acceptsReturns: true, returnDays: 30 });
+    expect(rows.map((row) => row.item_id)).toEqual(["s1", "s7", "s5"]);
+    expect(rows[0]).toMatchObject({
+      title: "T dad-cap (Navy, M)",
+      url: "https://shop.example/products/dad-cap",
+      image_url: "https://shop.example/img/cap.jpg",
+      additional_image_urls: ["https://shop.example/img/cap-2.jpg"],
+      price: "25.00 USD",
+      sale_price: "20.00 USD",
+      availability: "in_stock",
+      group_id: "dad-cap-group",
+      listing_has_variations: true,
+      variant_dict: { color: "Navy", size: "M" },
+      color: "Navy",
+      size: "M",
+      target_countries: ["US"],
+      store_country: "US",
+      return_deadline_in_days: 30,
+      // The test store is a sandbox, so it never shows up as a real place to buy.
+      is_eligible_search: false,
+      is_eligible_checkout: false,
+    });
+    expect(rows[1]).toMatchObject({ availability: "out_of_stock", price: "27.00 USD" });
+    expect(rows[1]).not.toHaveProperty("sale_price");
+    expect(rows[2]).not.toHaveProperty("group_id");
+    expect(productFeedJsonl(rows).trim().split("\n")).toHaveLength(3);
+  });
+
+  it("describes a product group with sale prices for search engines and agents", async () => {
+    const deps = catalogDeps();
+    const view = createCatalogView(deps);
+    const cap = await view.toAgentProduct((await deps.catalog.getProductBySlug("dad-cap"))!);
+    const ld = productJsonLd(cap, deps.store, { rating: { average: 4.5, count: 2 } }) as {
+      "@type": string;
+      variesBy: string[];
+      hasVariant: { name: string; color: string; size: string; offers: { price: string; availability: string; priceSpecification?: { price: string } } }[];
+      aggregateRating: unknown;
+    };
+    expect(ld["@type"]).toBe("ProductGroup");
+    expect(ld.variesBy).toEqual(["https://schema.org/color", "https://schema.org/size"]);
+    expect(ld.hasVariant[0]).toMatchObject({ name: "T dad-cap (Navy, M)", color: "Navy", size: "M", offers: { price: "20.00", priceSpecification: { price: "25.00" } } });
+    expect(ld.hasVariant[1]!.offers.availability).toBe("https://schema.org/OutOfStock");
+    expect(ld.aggregateRating).toBeDefined();
+    const mug = productJsonLd(await view.toAgentProduct((await deps.catalog.getProductBySlug("mug"))!), deps.store) as { "@type": string; offers: { price: string } };
+    expect(mug).toMatchObject({ "@type": "Product", offers: { price: "12.00" } });
+  });
+
+  it("points agents at the feed from llms.txt", () => {
+    const { deps } = buildDeps();
+    expect(storeLlmsTxt(deps.store, { ...deps.urls, feed: "https://shop.example/feed.jsonl" })).toContain("Product feed (JSON Lines");
+  });
+});
+
+describe("customization adapter", () => {
+  class InvalidColorSelectionError extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = "InvalidColorSelectionError";
+    }
+  }
+  function adapter() {
+    const pc = {
+      id: "pc1",
+      finishIds: ["one", "mix"],
+      regions: [
+        { id: "crown", label: "Crown" },
+        { id: "patch", label: "Patch", when: { patch: ["leather"] } },
+      ],
+      options: [{ id: "patch", label: "Front", choices: [{ id: "plain", label: "Plain" }, { id: "leather", label: "Leather" }, { id: "gold", label: "Gold leaf", status: "request" as const }] }],
+    };
+    const palette = [
+      { id: "navy", label: "Navy" },
+      { id: "red", label: "Red" },
+    ];
+    const lines: unknown[] = [];
+    const priceLine = vi.fn(async (_id: string, _productId: string, input: { finish: string; selection: Record<string, string>; picks?: Record<string, string>; name?: string }) => {
+      if (Object.values(input.selection).includes("plaid")) throw new InvalidColorSelectionError("crown: plaid isn't offered");
+      return {
+        line: { finish: input.finish, colorMode: "palette" as const, colors: input.selection, ...(input.picks ? { picks: input.picks } : {}), ...(input.picks?.patch === "gold" ? { quoteRequired: true } : {}), ...(input.name ? { name: input.name } : {}) },
+        unitAmount: input.finish === "mix" ? 3000 : 2400,
+        lines: [{ label: "Base", amount: 2400 }],
+      };
+    });
+    const hooks = customizationAgentHooks({
+      source: {
+        getProductCustomizationByProductId: async (id) => (id === "p1" ? pc : null),
+        listPalette: async () => palette,
+        listFinishTiers: async () => [
+          { id: "one", label: "One color", description: "All one color." },
+          { id: "mix", label: "Mix", description: "Each part its own color." },
+        ],
+        listArtStyles: async () => [],
+        getRegionChoices: async (_id, finishId, picks) =>
+          finishId === "one"
+            ? { __all: { palette, freeColor: false, locked: false }, crown: { palette, freeColor: false, locked: true } }
+            : { crown: { palette, freeColor: false, locked: false }, ...(picks?.patch === "leather" ? { patch: { palette, freeColor: false, locked: false } } : {}) },
+      },
+      priceLine,
+      addLine: async (input) => void lines.push(input),
+      defaultSkuId: async () => "s1",
+      currency: "USD",
+      nameLabel: "Name to embroider",
+      nameMaxLength: 10,
+    });
+    return { hooks, priceLine, lines, cap: product("p1", "dad-cap") };
+  }
+
+  it("describes finishes, options, colors per finish and pick, and the name", async () => {
+    const { hooks, cap } = adapter();
+    const spec = (await hooks.describe(cap))!;
+    const byId = Object.fromEntries(spec.fields.map((field) => [field.id, field]));
+    expect(Object.keys(byId)).toEqual(["finish", "option:patch", "color:__all", "color:crown", "color:patch", "name"]);
+    expect(byId["color:__all"]!.when).toEqual({ field: "finish", values: ["one"] });
+    expect(byId["color:patch"]!.when).toEqual({ field: "finish", values: ["mix"] });
+    expect(byId["option:patch"]!.choices!.map((c) => c.label)).toContain("Gold leaf (priced by hand)");
+    expect(await hooks.describe(product("p2", "plain-mug"))).toBeNull();
+  });
+
+  it("fills defaults, prices on the store's side, and passes the package's own errors on", async () => {
+    const { hooks, priceLine, cap } = adapter();
+    const priced = await hooks.price({ product: cap, skuId: null, choices: { finish: "mix", "color:crown": "red", name: "Sarah" } });
+    expect(priced).toMatchObject({ unitPrice: { amount: 3000, currency: "USD" }, summary: "Finish: Mix; patch: plain; crown: Red; Name: Sarah" });
+    expect(priceLine).toHaveBeenLastCalledWith("pc1", "p1", { finish: "mix", selection: { crown: "red" }, picks: { patch: "plain" }, name: "Sarah" });
+    await expect(hooks.price({ product: cap, skuId: null, choices: { "color:crown": "plaid" } })).rejects.toThrow(AgentInputError);
+    await expect(hooks.price({ product: cap, skuId: null, choices: { name: "Bartholomew" } })).rejects.toThrow(/at most 10/);
+    await expect(hooks.price({ product: cap, skuId: null, choices: { colour: "red" } })).rejects.toThrow(/Unknown choice "colour"/);
+  });
+
+  it("adds a priced line, and refuses one that needs a quote", async () => {
+    const { hooks, lines, cap } = adapter();
+    await hooks.addToCart({ cartId: "c1", product: cap, skuId: null, choices: { name: "Bo" }, quantity: 2 });
+    expect(lines).toEqual([expect.objectContaining({ cartId: "c1", skuId: "s1", quantity: 2, currency: "USD" })]);
+    await expect(hooks.addToCart({ cartId: "c1", product: cap, skuId: null, choices: { "option:patch": "gold" }, quantity: 1 })).rejects.toThrow(/need a quote/);
+  });
+});
+
