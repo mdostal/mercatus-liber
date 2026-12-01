@@ -1,5 +1,17 @@
 import { AgentInputError } from "./catalog-view.js";
 import { resolveAgentAccess, type AgentAccessConfig, type ResolvedAgentAccess } from "./config.js";
+import {
+  createInMemoryIdempotencyStore,
+  createSessionCart,
+  emptySessionCart,
+  existingSessionCart,
+  parseSessionItems,
+  replaceSessionLines,
+  SessionInputError,
+  sessionLineTitle,
+  sessionState,
+  type IdempotencyStore,
+} from "./sessions.js";
 import { createAgentToolHandlers, type AgentToolHandler } from "./tools.js";
 import type { AgentCommerceDeps } from "./types.js";
 
@@ -48,27 +60,6 @@ export function ucpProfile(options: { endpoint: string }): Record<string, unknow
   };
 }
 
-/** Replays a response for a repeated Idempotency-Key. The default store is in memory (best effort on serverless). */
-export interface UcpIdempotencyStore {
-  get(key: string): Promise<{ fingerprint: string; status: number; body: string } | null>;
-  set(key: string, value: { fingerprint: string; status: number; body: string }): Promise<void>;
-}
-
-export function createInMemoryIdempotencyStore(maxEntries = 5000, ttlMs = 24 * 60 * 60 * 1000): UcpIdempotencyStore {
-  const entries = new Map<string, { at: number; value: { fingerprint: string; status: number; body: string } }>();
-  return {
-    async get(key) {
-      const entry = entries.get(key);
-      if (!entry || Date.now() - entry.at > ttlMs) return null;
-      return entry.value;
-    },
-    async set(key, value) {
-      entries.set(key, { at: Date.now(), value });
-      if (entries.size > maxEntries) entries.delete(entries.keys().next().value!);
-    },
-  };
-}
-
 export interface UcpRequestOptions {
   agentAccess?: AgentAccessConfig;
   env?: Record<string, string | undefined>;
@@ -76,7 +67,7 @@ export interface UcpRequestOptions {
   basePath: string;
   /** Per-client rate limit, as for the MCP endpoint. */
   allow?: (request: Request) => Promise<boolean>;
-  idempotency?: UcpIdempotencyStore;
+  idempotency?: IdempotencyStore;
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -88,11 +79,6 @@ const CORS_HEADERS: Record<string, string> = {
 const defaultIdempotency = createInMemoryIdempotencyStore();
 
 type Body = Record<string, unknown>;
-interface CartView {
-  cartId: string;
-  lines: { skuId: string; lineId?: string; product: { title: string; url: string } | null; options: { key: string; value: unknown }[]; quantity: number; unitPrice: { amount: number; currency: string } | null; personalization?: string }[];
-  subtotal: { amount: number; currency: string };
-}
 
 /** A business error (HTTP 200), as UCP defines it. */
 class UcpBusinessError extends Error {
@@ -163,26 +149,23 @@ export async function handleUcpRequest(request: Request, deps: AgentCommerceDeps
 async function run(deps: AgentCommerceDeps, access: ResolvedAgentAccess, op: string, id: string | undefined, body: Body): Promise<Response> {
   const tools = createAgentToolHandlers(deps, access);
   try {
+    const cartId = id ? await existingSessionCart(deps, id) : null;
+    if (id && !cartId) throw new UcpBusinessError("No checkout session with that id.", "not_found", "unrecoverable");
     switch (op) {
       case "create": {
-        const items = lineItems(body);
+        const items = parseSessionItems(body.line_items, "$.line_items");
         if (items.length === 0) throw new UcpBusinessError("Add at least one line item.", "missing", "recoverable", "$.line_items");
-        let cartId: string | undefined;
-        for (const item of items) cartId = ((await tools.add_to_cart!({ ...(cartId ? { cartId } : {}), skuId: item.id, quantity: item.quantity })) as CartView).cartId;
-        return json(await session(deps, tools, cartId!, body), 201);
+        return json(await session(deps, tools, await createSessionCart(tools, items), body), 201);
       }
       case "get":
-        return json(await session(deps, tools, await existing(deps, id!), {}), 200);
-      case "update": {
-        const cartId = await existing(deps, id!);
-        if (Array.isArray(body.line_items)) await replaceLines(tools, cartId, lineItems(body));
-        return json(await session(deps, tools, cartId, body), 200);
-      }
-      case "complete": {
-        const cartId = await existing(deps, id!);
+        return json(await session(deps, tools, cartId!, {}), 200);
+      case "update":
+        if (Array.isArray(body.line_items)) await replaceSessionLines(tools, cartId!, parseSessionItems(body.line_items, "$.line_items"));
+        return json(await session(deps, tools, cartId!, body), 200);
+      case "complete":
         // No delegated payment: the buyer completes on the store's page.
         return json(
-          await session(deps, tools, cartId, body, {
+          await session(deps, tools, cartId!, body, {
             type: "error",
             code: "requires_escalation",
             content: "This store takes payment on its own checkout page. Send the buyer to continue_url to confirm and pay.",
@@ -190,19 +173,19 @@ async function run(deps: AgentCommerceDeps, access: ResolvedAgentAccess, op: str
           }),
           200,
         );
-      }
       case "cancel": {
-        const cartId = await existing(deps, id!);
-        const cart = (await tools.get_cart!({ cartId })) as CartView;
-        for (const line of cart.lines) await tools.remove_cart_item!({ cartId, skuId: line.skuId, ...(line.lineId ? { lineId: line.lineId } : {}) });
-        const out = await session(deps, tools, cartId, {});
-        return json({ ...out, status: "canceled", continue_url: undefined }, 200);
+        await emptySessionCart(tools, cartId!);
+        const { continue_url: _gone, ...out } = await session(deps, tools, cartId!, {});
+        return json({ ...out, status: "canceled" }, 200);
       }
     }
     return httpError(404, "not_found", "No such UCP operation.");
   } catch (error) {
     if (error instanceof UcpBusinessError) {
       return json({ ucp: { version: UCP_VERSION, status: "error" }, messages: [message(error)] }, error.code === "not_found" ? 404 : 200);
+    }
+    if (error instanceof SessionInputError) {
+      return json({ ucp: { version: UCP_VERSION, status: "error" }, messages: [{ type: "error", code: error.code, content: error.message, severity: "recoverable", path: error.path }] }, 200);
     }
     if (error instanceof AgentInputError) {
       return json(
@@ -223,42 +206,6 @@ function message(error: UcpBusinessError) {
   return { type: "error", code: error.code, content: error.message, severity: error.severity, ...(error.path ? { path: error.path } : {}) };
 }
 
-async function existing(deps: AgentCommerceDeps, id: string): Promise<string> {
-  const cart = await deps.cart.getCart(decodeURIComponent(id));
-  if (!cart) throw new UcpBusinessError("No checkout session with that id.", "not_found", "unrecoverable");
-  return cart.id;
-}
-
-function lineItems(body: Body): { id: string; quantity: number }[] {
-  if (!Array.isArray(body.line_items)) return [];
-  return body.line_items.map((raw, index) => {
-    const entry = (raw ?? {}) as { item?: { id?: unknown }; quantity?: unknown };
-    const id = typeof entry.item?.id === "string" ? entry.item.id : null;
-    const quantity = entry.quantity === undefined ? 1 : entry.quantity;
-    if (!id) throw new UcpBusinessError("Each line item needs item.id (a variant id from the catalog).", "missing", "recoverable", `$.line_items[${index}].item.id`);
-    if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1) {
-      throw new UcpBusinessError("quantity must be a whole number of at least 1.", "invalid", "recoverable", `$.line_items[${index}].quantity`);
-    }
-    return { id, quantity };
-  });
-}
-
-/** PUT replaces the whole session: lines not listed go, listed ones take the given quantity. */
-async function replaceLines(tools: Record<string, AgentToolHandler>, cartId: string, wanted: { id: string; quantity: number }[]) {
-  const current = (await tools.get_cart!({ cartId })) as CartView;
-  const want = new Map<string, number>();
-  for (const item of wanted) want.set(item.id, (want.get(item.id) ?? 0) + item.quantity);
-  for (const line of current.lines) {
-    if (line.lineId) continue; // personalized lines are added through the store's own tools; leave them
-    if (!want.has(line.skuId)) await tools.remove_cart_item!({ cartId, skuId: line.skuId });
-  }
-  for (const [skuId, quantity] of want) {
-    const line = current.lines.find((l) => l.skuId === skuId && !l.lineId);
-    if (!line) await tools.add_to_cart!({ cartId, skuId, quantity });
-    else if (line.quantity !== quantity) await tools.update_cart_item!({ cartId, skuId, quantity });
-  }
-}
-
 async function session(
   deps: AgentCommerceDeps,
   tools: Record<string, AgentToolHandler>,
@@ -266,66 +213,42 @@ async function session(
   body: Body,
   extraMessage?: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const cart = (await tools.get_cart!({ cartId })) as CartView;
-  const currency = cart.subtotal.currency;
-  const messages: Record<string, unknown>[] = [];
-  const subtotal = cart.subtotal.amount;
-  let discount = 0;
-
-  // Discount codes, when the platform sends them (the discount extension's shape, or a plain list).
+  // Discount codes as the discount extension sends them.
   const discounts = body.discounts as { codes?: unknown } | undefined;
-  const codes = Array.isArray(discounts?.codes) ? discounts.codes.filter((c): c is string => typeof c === "string" && c.trim() !== "") : [];
-  let appliedCode: string | null = null;
-  if (codes[0] && tools.check_discount_code && cart.lines.length) {
-    const checked = (await tools.check_discount_code({ cartId, code: codes[0] })) as { valid: boolean; code: string; subtotal: { amount: number } };
-    if (checked.valid) {
-      appliedCode = checked.code;
-      discount = subtotal - checked.subtotal.amount;
-    } else {
-      messages.push({ type: "warning", code: "discount_code_invalid", content: `The code "${codes[0]}" doesn't apply to this cart.`, path: "$.discounts.codes[0]" });
-    }
-  }
-
+  const code = Array.isArray(discounts?.codes) ? (discounts.codes.find((c): c is string => typeof c === "string" && c.trim() !== "") ?? null) : null;
   const buyer = (body.buyer ?? {}) as { email?: unknown; first_name?: unknown; last_name?: unknown; full_name?: unknown };
-  const email = typeof buyer.email === "string" ? buyer.email.trim() : "";
-  let continueUrl = deps.urls.resumeCart ? deps.urls.resumeCart(cartId) : deps.urls.cart;
-  let status = cart.lines.length ? "requires_escalation" : "incomplete";
-  if (!cart.lines.length) messages.push({ type: "error", code: "missing", content: "The session has no line items.", severity: "recoverable", path: "$.line_items" });
-  if (cart.lines.length && email && tools.start_checkout) {
-    const name = typeof buyer.full_name === "string" ? buyer.full_name : [buyer.first_name, buyer.last_name].filter((p) => typeof p === "string" && p).join(" ");
-    const started = (await tools.start_checkout({ cartId, email, ...(name ? { name } : {}), ...(appliedCode ? { discountCode: appliedCode } : {}) })) as { checkoutUrl: string };
-    continueUrl = started.checkoutUrl;
-  }
-  if (status === "requires_escalation") {
+  const email = typeof buyer.email === "string" && buyer.email.trim() ? buyer.email.trim() : null;
+  const name = typeof buyer.full_name === "string" ? buyer.full_name : [buyer.first_name, buyer.last_name].filter((p) => typeof p === "string" && p).join(" ");
+  const state = await sessionState(deps, tools, cartId, { code, email, name: name || null });
+
+  const messages: Record<string, unknown>[] = [];
+  if (extraMessage) messages.push(extraMessage);
+  if (state.rejectedCode) messages.push({ type: "warning", code: "discount_code_invalid", content: `The code "${state.rejectedCode}" doesn't apply to this cart.`, path: "$.discounts.codes[0]" });
+  const status = state.cart.lines.length ? "requires_escalation" : "incomplete";
+  if (!state.cart.lines.length) messages.push({ type: "error", code: "missing", content: "The session has no line items.", severity: "recoverable", path: "$.line_items" });
+  else
     messages.push({
       type: "error",
       code: "requires_escalation",
-      content: email
+      content: state.atPayment
         ? "The buyer confirms the shipping address and pays on the store's checkout page at continue_url."
         : "The buyer finishes on the store's site at continue_url, which opens this cart. Send buyer.email to go straight to payment.",
       severity: "requires_buyer_input",
     });
-  }
   messages.push({ type: "info", content: "Shipping and any tax are added on the store's checkout page." });
   if (deps.store.sandbox) messages.push({ type: "info", content: "This is a demo store in test mode: no real payment is taken." });
-  if (extraMessage) messages.unshift(extraMessage);
 
   const links = deps.store.links ?? {};
   return {
     ucp: { version: UCP_VERSION, capabilities: { [CHECKOUT]: [{ version: UCP_VERSION }] }, payment_handlers: {} },
     id: cartId,
     status,
-    currency,
-    line_items: cart.lines.map((line) => {
+    currency: state.currency,
+    line_items: state.cart.lines.map((line) => {
       const unit = line.unitPrice?.amount ?? 0;
-      const label = line.options
-        .map((o) => String(o.value))
-        .filter((v) => v && v !== "none" && v !== "one-size")
-        .join(", ");
-      const title = line.product ? `${line.product.title}${label ? ` (${label})` : ""}${line.personalization ? ` — ${line.personalization}` : ""}` : line.skuId;
       return {
         id: line.lineId ?? line.skuId,
-        item: { id: line.skuId, title, price: unit },
+        item: { id: line.skuId, title: sessionLineTitle(line), price: unit },
         quantity: line.quantity,
         totals: [
           { type: "subtotal", amount: unit * line.quantity },
@@ -334,9 +257,9 @@ async function session(
       };
     }),
     totals: [
-      { type: "subtotal", amount: subtotal },
-      ...(discount > 0 ? [{ type: "discount", amount: -discount, display_text: `Code ${appliedCode}` }] : []),
-      { type: "total", amount: subtotal - discount },
+      { type: "subtotal", amount: state.subtotal },
+      ...(state.discount > 0 ? [{ type: "discount", amount: -state.discount, display_text: `Code ${state.appliedCode}` }] : []),
+      { type: "total", amount: state.subtotal - state.discount },
     ],
     links: [
       links.privacyPolicy ? { type: "privacy_policy", url: links.privacyPolicy } : null,
@@ -346,7 +269,7 @@ async function session(
       links.faq ? { type: "faq", url: links.faq } : null,
     ].filter((link) => link !== null),
     messages,
-    ...(status === "canceled" ? {} : { continue_url: continueUrl }),
+    continue_url: state.continueUrl,
   };
 }
 
