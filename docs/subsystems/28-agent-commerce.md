@@ -35,8 +35,8 @@ changes touch one place.
 ## Open questions
 - A shared rate-limit store for serverless deployments (a free option, such as the store's own
   database, before any paid service).
-- UCP and ACP checkout sessions need a pre-order "checkout draft" in checkout-orders that doesn't
-  reserve stock until completion.
+- UCP sessions are carts handed off at `continue_url`; a session that pays without a page needs
+  delegated payment (below). The UCP MCP binding and catalog capabilities are not built yet.
 - Delegated payment (e.g. Stripe Shared Payment Tokens, in preview): per-store opt-in, and the tax
   and address handling the hosted page does today.
 

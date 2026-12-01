@@ -230,5 +230,14 @@
       "results",
       "https://shop.mdostal.com/products/"
     ]
+  },
+  {
+    "group": "agents",
+    "name": "print-shop UCP profile",
+    "url": "https://commerce.mdostal.com/demo/print-shop/.well-known/ucp",
+    "expect": [
+      "dev.ucp.shopping.checkout",
+      "/demo/print-shop/ucp/v1"
+    ]
   }
 ]

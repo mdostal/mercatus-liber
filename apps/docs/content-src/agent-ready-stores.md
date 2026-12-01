@@ -17,6 +17,9 @@ It's on unless the store turns it off. The code is
 | `/llms.txt` | What the store sells, its policies, and how an agent shops it |
 | `/.well-known/mcp.json` | An MCP Server Card, so agents find the endpoint without connecting first |
 | `/feed.jsonl` | A product feed: every variant with its price, sale price and stock, one JSON object per line |
+| `/.well-known/ucp` | A [UCP](https://ucp.dev) business profile pointing at the store's checkout sessions |
+| `/ucp/v1/checkout-sessions` | UCP checkout sessions over REST (create, get, update, complete, cancel) |
+| `/cart/resume?id=…` | Opens a cart an agent built in the buyer's own browser |
 
 Product pages also carry schema.org structured data built from the same view: a `ProductGroup`
 with a `Product` per variant (color and size as `variesBy`), sale prices with the regular price as
@@ -59,6 +62,38 @@ from [`ai-interface`](/packages/ai-interface)'s server, which runs only where th
 
 The agent never sees card details. The order goes through the same checkout, stock, webhooks and
 abandoned-checkout recovery as one placed by a person clicking through the site.
+
+## UCP checkout sessions
+
+Agents that speak the [Universal Commerce Protocol](https://ucp.dev) (version 2026-08-25) find
+the store's profile at `/.well-known/ucp` and create checkout sessions at
+`/ucp/v1/checkout-sessions`:
+
+- A session is a cart. Its line items are variant ids (`item.id`, the `skuId` from
+  `get_product`) and go through the same guard rails as the MCP tools.
+- Totals are integers in minor units: `subtotal`, a negative `discount` when a code in
+  `discounts.codes` applies, and `total`. Shipping and tax come on the store's checkout page.
+- The store takes payment on its own page, so there are no payment handlers and a session never
+  reaches `ready_for_complete`. A valid session is `requires_escalation`, with `continue_url`
+  set to where the buyer finishes: the payment page when the request includes `buyer.email`,
+  otherwise the store page that opens the agent's cart (`urls.resumeCart`). `complete` answers
+  the same way.
+- `PUT` replaces the session's lines, and `cancel` empties the cart.
+- A repeated `Idempotency-Key` with the same body replays the first response. The same key with
+  a different body gets a 409. The default store is in memory, so on serverless this is best
+  effort per instance; pass `idempotency` for a shared one.
+- What this doesn't do yet: the UCP MCP binding and catalog capabilities (the shopper MCP
+  endpoint covers browsing), fetching and checking the platform's `UCP-Agent` profile, and
+  signed requests.
+
+```ts
+// app/.well-known/ucp/route.ts
+return Response.json(ucpProfile({ endpoint: "https://shop.example/ucp/v1" }));
+// app/ucp/v1/[...path]/route.ts
+return handleUcpRequest(request, await agentDeps(), { basePath: "/ucp/v1", env: process.env, allow });
+```
+
+Turn UCP off alone with `agentAccess: { ucp: false }`.
 
 ## Turning it off
 

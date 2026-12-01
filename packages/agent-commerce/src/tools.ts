@@ -343,7 +343,7 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
       lines,
       subtotal: money({ amount: subtotal, currency: preview?.total.currency ?? currency }),
       ...(saved ? { savings: saved } : {}),
-      cartUrl: urls.cart,
+      cartUrl: urls.resumeCart ? urls.resumeCart(found.id) : urls.cart,
       note: saved
         ? `The subtotal already includes ${saved.display} in savings. Shipping is added at checkout.`
         : preview

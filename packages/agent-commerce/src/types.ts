@@ -15,6 +15,8 @@ export interface StoreProfile {
     returns?: string;
     contact?: string;
   };
+  /** Policy pages, absolute. Listed as links in UCP checkout sessions. */
+  links?: { privacyPolicy?: string; termsOfService?: string; refundPolicy?: string; shippingPolicy?: string; faq?: string };
   /** Set on demo stores so agents tell people no real money changes hands. */
   sandbox?: boolean;
   /**
@@ -32,6 +34,15 @@ export interface StoreUrls {
   checkoutCancel: string;
   /** This store's MCP endpoint. */
   mcp: string;
+  /**
+   * A store page that opens an agent's cart in the buyer's own browser, e.g.
+   * /cart/resume?id=<cartId>. Agents hand it to buyers who want to finish on the site, and
+   * UCP checkout sessions use it as continue_url. Without it, agents get the plain cart page,
+   * which shows the buyer's own cart rather than the agent's.
+   */
+  resumeCart?(cartId: string): string;
+  /** The UCP REST endpoint, when the store serves one (handleUcpRequest). Listed in llms.txt and the profile. */
+  ucp?: string;
   /** The store's product feed (JSON Lines), when it serves one. Listed in llms.txt. */
   feed?: string;
 }

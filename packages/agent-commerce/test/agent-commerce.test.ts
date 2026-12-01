@@ -9,6 +9,9 @@ import {
   buildProductFeed,
   createCatalogView,
   customizationAgentHooks,
+  createInMemoryIdempotencyStore,
+  handleUcpRequest,
+  ucpProfile,
   productFeedJsonl,
   productJsonLd,
   createAgentToolHandlers,
@@ -633,6 +636,89 @@ describe("customization adapter", () => {
     await hooks.addToCart({ cartId: "c1", product: cap, skuId: null, choices: { name: "Bo" }, quantity: 2 });
     expect(lines).toEqual([expect.objectContaining({ cartId: "c1", skuId: "s1", quantity: 2, currency: "USD" })]);
     await expect(hooks.addToCart({ cartId: "c1", product: cap, skuId: null, choices: { "option:patch": "gold" }, quantity: 1 })).rejects.toThrow(/need a quote/);
+  });
+});
+
+describe("UCP checkout sessions", () => {
+  const endpoint = "https://shop.example/ucp/v1";
+  function ucp() {
+    const built = buildDeps();
+    built.deps.urls.resumeCart = (id) => `https://shop.example/cart/resume?id=${id}`;
+    const idempotency = createInMemoryIdempotencyStore();
+    const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+      const response = await handleUcpRequest(
+        new Request(`${endpoint}${path}`, {
+          method,
+          headers: { "content-type": "application/json", "ucp-agent": 'profile="https://agent.example/profile.json"', ...headers },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        }),
+        built.deps,
+        { basePath: "/ucp/v1", idempotency },
+      );
+      return { status: response.status, body: (await response.json()) as Record<string, any> };
+    };
+    return { ...built, call };
+  }
+
+  it("publishes a profile with the checkout capability and no payment handlers", () => {
+    const profile = ucpProfile({ endpoint: `${endpoint}/` }) as { ucp: Record<string, any> };
+    expect(profile.ucp.version).toBe("2026-08-25");
+    expect(profile.ucp.services["dev.ucp.shopping"][0]).toMatchObject({ transport: "rest", endpoint });
+    expect(profile.ucp.capabilities["dev.ucp.shopping.checkout"][0].version).toBe("2026-08-25");
+    expect(profile.ucp.payment_handlers).toEqual({});
+  });
+
+  it("creates a session the buyer finishes on the store's page", async () => {
+    const { call } = ucp();
+    const created = await call("POST", "/checkout-sessions", { line_items: [{ item: { id: "s1" }, quantity: 2 }] });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      status: "requires_escalation",
+      currency: "USD",
+      line_items: [{ item: { id: "s1", price: 2500 }, quantity: 2 }],
+      totals: [{ type: "subtotal", amount: 5000 }, { type: "total", amount: 5000 }],
+    });
+    expect(created.body.ucp).toMatchObject({ version: "2026-08-25", payment_handlers: {} });
+    expect(created.body.continue_url).toBe(`https://shop.example/cart/resume?id=${created.body.id}`);
+    expect(created.body.messages.some((m: { severity?: string }) => m.severity === "requires_buyer_input")).toBe(true);
+    const fetched = await call("GET", `/checkout-sessions/${created.body.id}`);
+    expect(fetched.body.line_items[0].quantity).toBe(2);
+  });
+
+  it("goes straight to payment with the buyer's email, replaces lines on update, and refuses to complete", async () => {
+    const { call, startCheckout } = ucp();
+    const created = await call("POST", "/checkout-sessions", { line_items: [{ item: { id: "s1" }, quantity: 1 }] });
+    const updated = await call("PUT", `/checkout-sessions/${created.body.id}`, { line_items: [{ item: { id: "s1" }, quantity: 3 }], buyer: { email: "a@b.co", first_name: "Ann" } });
+    expect(updated.body.line_items[0].quantity).toBe(3);
+    expect(updated.body.continue_url).toMatch(/^https:\/\/pay.example\//);
+    expect(startCheckout).toHaveBeenLastCalledWith(expect.objectContaining({ shippingInfo: expect.objectContaining({ email: "a@b.co", name: "Ann" }) }));
+    const completed = await call("POST", `/checkout-sessions/${created.body.id}/complete`, { payment: {} });
+    expect(completed.body.status).toBe("requires_escalation");
+    expect(completed.body.messages[0]).toMatchObject({ code: "requires_escalation", severity: "requires_buyer_review" });
+    const canceled = await call("POST", `/checkout-sessions/${created.body.id}/cancel`, {});
+    expect(canceled.body).toMatchObject({ status: "canceled", line_items: [] });
+    expect(canceled.body.continue_url).toBeUndefined();
+  });
+
+  it("reports bad input as business errors, unknown sessions as 404, and replays idempotent requests", async () => {
+    const { call } = ucp();
+    const bad = await call("POST", "/checkout-sessions", { line_items: [{ item: { id: "s3" }, quantity: 1 }] });
+    expect(bad.status).toBe(200);
+    expect(bad.body).toMatchObject({ ucp: { status: "error" }, messages: [{ code: "invalid" }] });
+    expect((await call("GET", "/checkout-sessions/nope")).status).toBe(404);
+    const body = { line_items: [{ item: { id: "s1" }, quantity: 1 }] };
+    const first = await call("POST", "/checkout-sessions", body, { "idempotency-key": "k1" });
+    const again = await call("POST", "/checkout-sessions", body, { "idempotency-key": "k1" });
+    expect(again.body.id).toBe(first.body.id);
+    expect((await call("POST", "/checkout-sessions", { line_items: [] }, { "idempotency-key": "k1" })).status).toBe(409);
+  });
+
+  it("is off with agent access, and on browse-only stores", async () => {
+    const { deps } = buildDeps();
+    const request = () => new Request(`${endpoint}/checkout-sessions`, { method: "POST", body: "{}" });
+    expect((await handleUcpRequest(request(), deps, { basePath: "/ucp/v1", agentAccess: { ucp: false } })).status).toBe(404);
+    expect((await handleUcpRequest(request(), deps, { basePath: "/ucp/v1", env: { AGENT_ACCESS: "off" } })).status).toBe(404);
+    expect((await handleUcpRequest(request(), { ...deps, canShop: false }, { basePath: "/ucp/v1" })).status).toBe(404);
   });
 });
 
