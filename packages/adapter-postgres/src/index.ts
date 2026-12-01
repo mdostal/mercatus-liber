@@ -255,3 +255,4 @@ export { createPostgresManualFulfillmentRecordStore } from "./manual-fulfillment
 export { createPostgresSavedArtVersionRepository } from "./print-art-versions.js";
 export { createPostgresMediaStore } from "./media-store.js";
 export { createPostgresStoreApiKeyRepository } from "./store-api-keys.js";
+export { createPostgresIdempotencyStore, createPostgresRateLimitStore } from "./agent-limits.js";

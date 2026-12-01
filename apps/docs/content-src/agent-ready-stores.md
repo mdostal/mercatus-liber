@@ -161,7 +161,10 @@ is a W3C Community Group draft, in origin trials in Chrome and Edge, with a test
 - Unpaid orders release their stock (by the payment provider's session expiry, or after an hour
   on adapters that never report expiry).
 - A per-client rate limit. Its default counter is in memory, so on serverless it's a brake per
-  instance rather than a hard cap; plug in a shared store for a real one.
+  instance rather than a hard cap. For a real one, pass a shared store: `@mercatus-liber/adapter-postgres`
+  has `createPostgresRateLimitStore(pool)` (and `createPostgresIdempotencyStore(pool)` for UCP and
+  ACP replays), which keep the counts in the store's own database. The reference storefront uses
+  them whenever it has Postgres.
 - A store whose carts don't survive between requests (in-memory carts on serverless) is
   browse-only for agents, and says so.
 
@@ -299,5 +302,4 @@ three.
 - Agents paying without a page (delegated payment, e.g. Stripe's Shared Payment Tokens) stays off
   until a store opts in. It would let UCP and ACP sessions complete inside the agent.
 - The UCP MCP binding and catalog capabilities, and checking a platform's `UCP-Agent` profile.
-- A shared rate-limit and idempotency store in the store's own database, so limits hold across
-  serverless instances.
+- Shared limits for stores on other databases (Convex, MongoDB, SQLite): Postgres has them today.

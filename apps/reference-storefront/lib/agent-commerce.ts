@@ -1,10 +1,12 @@
 import {
+  createInMemoryRateLimitStore,
   createRateLimiter,
   customizationAgentHooks,
   resolveAgentAccess,
   type AgentAccessConfig,
   type AgentCategory,
   type AgentCommerceDeps,
+  type IdempotencyStore,
   type ResolvedAgentAccess,
   type SellerDetails,
 } from "@mercatus-liber/agent-commerce";
@@ -39,8 +41,40 @@ export function acpApiKeys(): string[] {
     .filter(Boolean);
 }
 
-/** Per-instance brake on each client: 60 requests a minute (best effort on serverless). */
-export const agentRateLimit = createRateLimiter({ perMinute: 60 });
+const AGENT_REQUESTS_PER_MINUTE = 60;
+const inMemoryLimit = createInMemoryRateLimitStore();
+const limitsByStore = new WeakMap<object, AgentLimits>();
+
+export interface AgentLimits {
+  allow: (request: Request) => Promise<boolean>;
+  idempotency?: IdempotencyStore;
+}
+
+/**
+ * Each client's limit (60 requests a minute) and Idempotency-Key replays for this store's
+ * agent endpoints. Kept in the store's Postgres when it has one, so they hold across
+ * serverless instances; otherwise counted per instance. A database error falls back to the
+ * in-memory counter rather than turning agents away.
+ */
+export async function agentLimits(demoSlug: DemoSlug): Promise<AgentLimits> {
+  const shared = (await getServicesForDemo(demoSlug)).agentLimits;
+  if (!shared) return (limitsByStore.get(inMemoryLimit) ?? remember(inMemoryLimit, { allow: createRateLimiter({ perMinute: AGENT_REQUESTS_PER_MINUTE, store: inMemoryLimit }) }));
+  return (
+    limitsByStore.get(shared) ??
+    remember(shared, {
+      allow: createRateLimiter({
+        perMinute: AGENT_REQUESTS_PER_MINUTE,
+        store: { increment: (key, windowStart) => shared.rateLimit.increment(key, windowStart).catch(() => inMemoryLimit.increment(key, windowStart)) },
+      }),
+      idempotency: shared.idempotency,
+    })
+  );
+}
+
+function remember(key: object, limits: AgentLimits): AgentLimits {
+  limitsByStore.set(key, limits);
+  return limits;
+}
 
 /** What the product feed and product pages' structured data say about returns. */
 export const AGENT_SELLER_DETAILS: SellerDetails = { acceptsReturns: true, returnDays: 30 };

@@ -126,6 +126,8 @@ vi.mock("@mercatus-liber/adapter-postgres", async () => {
       createPostgresCartRepositoryMock(pool);
       return createInMemoryCartRepository();
     },
+    createPostgresRateLimitStore: () => ({ increment: async () => 1 }),
+    createPostgresIdempotencyStore: () => ({ get: async () => null, set: async () => {} }),
     createPostgresOrderRepository: (pool: unknown) => {
       createPostgresOrderRepositoryMock(pool);
       return createInMemoryOrderRepository();

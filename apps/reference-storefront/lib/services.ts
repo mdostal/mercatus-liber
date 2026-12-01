@@ -8,6 +8,8 @@ import {
   createPostgresCatalogRepository,
   createPostgresProductCatalogRepository,
   createPostgresCartRepository,
+  createPostgresIdempotencyStore,
+  createPostgresRateLimitStore,
   createPostgresOrderRepository,
   createPostgresCustomerProfileRepository,
   createPostgresPromotionRepository,
@@ -310,6 +312,14 @@ export interface Services {
   confirmSandboxPayment: ((sessionId: string) => Promise<void>) | null;
   /** Whether carts and orders survive between requests: Postgres, or one long-running server. In memory on serverless (Vercel) they don't, since each request may hit a new instance. */
   durableCarts: boolean;
+  /**
+   * Agent rate limits and Idempotency-Key replays kept in the store's Postgres, so they hold
+   * across serverless instances. Null without a database (an in-memory counter is used).
+   */
+  agentLimits: {
+    rateLimit: { increment(key: string, windowStart: number): Promise<number> };
+    idempotency: { get(key: string): Promise<{ fingerprint: string; status: number; body: string } | null>; set(key: string, value: { fingerprint: string; status: number; body: string }): Promise<void> };
+  } | null;
   /**
    * The physical shipping-transaction subsystem (@mercatus-liber/shipping,
    * epic shipping-rate-and-labels) -- distinct from `fulfillment` above
@@ -1465,6 +1475,7 @@ async function buildServices(demoSlug: DemoSlug): Promise<Services> {
     media,
     confirmSandboxPayment: sandboxPayments ? sandboxPayments.confirmSandboxPayment.bind(sandboxPayments) : null,
     durableCarts: cartRepository !== null || !process.env.VERCEL,
+    agentLimits: pgPool ? { rateLimit: createPostgresRateLimitStore(pgPool), idempotency: createPostgresIdempotencyStore(pgPool) } : null,
     accountingSync,
   };
 }
