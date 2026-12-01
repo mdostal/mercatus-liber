@@ -1,0 +1,58 @@
+id: rp-02-customization-multiselect
+epic: restaurant-pos
+title: "Generalize customization: multi-select choices, optional print fields, choice adjustments"
+status: pending
+complexity: medium
+methodology: tdd
+depends_on: []
+
+description: |
+  Read the design's 'Revision after grill round 1' first; it overrides the proposal.
+  Picks become string | string[] with min/max per option; LineCustomization's print-shop fields (finish, colorMode, colors)
+  become optional; OptionChoice can carry adjustments [{ ingredientId, op: add|remove|extra|side, qty? }] that the menu
+  package interprets. Cart and order snapshots keep their shape; agent-commerce choice listing keeps working. Restaurant
+  UI calls choices "modifiers"; there is no second model.
+
+acceptance_criteria:
+  - "Given an option with max 3, then up to three choices can be picked and priced, and the order line snapshot keeps them"
+  - "Given every print-shop customization, agent-commerce and PDP test, then they pass without edits"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/restaurant-pos/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/restaurant-pos/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/customization/src/types.ts"
+  - file: "packages/customization/src/pricing.ts"
+  - file: "packages/core/src/schema.ts"
+  - file: "packages/agent-commerce/src/customization-adapter.ts"
+
+metric:
+  applies: false
+  justification: "Plumbing or gated work whose observable outcome is covered by the acceptance criteria and by a downstream story's metric."
+
+notes: |
+  Planning only. Do not execute until the owner approves the restaurant-pos epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.

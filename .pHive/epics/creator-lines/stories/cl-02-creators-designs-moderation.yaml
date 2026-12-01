@@ -1,0 +1,74 @@
+id: cl-02-creators-designs-moderation
+epic: creator-lines
+title: "Creators package: member sign-in, profiles, design upload to private storage, moderation and takedown"
+status: pending
+complexity: high
+methodology: tdd
+depends_on: [cl-00-admin-fail-closed]
+
+description: |
+  New @mercatus-liber/creators. Entities: Creator (handle, displayName, bio, links, country, status
+  applied|active|suspended|closed, agreementVersion/acceptedAt, rate overrides), Design (files per placement,
+  status draft|submitted|in_review|changes_requested|approved|rejected|withdrawn|taken_down, licence {exclusive,
+  sellOffDays, aiAssisted}, attestation incl. 18+), Report, AuditEntry. Ports: MemberAuth (Clerk implementation;
+  creator status lives here, never in Clerk metadata), DesignFileStore (createUploadUrl, inspect via range read of
+  the PNG/JPEG header, signedReadUrl, delete) with a Supabase Storage private-bucket implementation. Upload
+  validation: type, pixel size against the template print area (print-art layoutsAtDpi; warn <150 DPI, refuse
+  <100), per-creator daily cap. Handles are checked against a reserved list. Moderation queue (approve, reject,
+  request changes, each with a reason the creator sees), public report form, takedown (unpublish, delete files,
+  freeze earnings, list in-production orders), audit log. Memory + Postgres repositories; the feature refuses to
+  enable without durable repos. Settings: creators.signup off|invite|open, default off. Reference wiring: the
+  print-shop demo is invite-only with seeded demo creators. Add CONTEXT.md terms.
+  BLOCKED until the owner approves Supabase Storage and Clerk member accounts (cost/limits).
+
+acceptance_criteria:
+  - "Given signup=off (default), then no creator routes or upload URLs exist"
+  - "Given an invited member, when they accept the agreement and upload a PNG, then it lands in the private bucket and is not reachable without a signed URL"
+  - "Given an image too small for the template at 100 DPI, then submission is refused with the size needed"
+  - "Given an admin, then they can approve/reject/request changes with a reason, and every action is in the audit log"
+  - "Given a report and a takedown, then every product from that design is unpublished, files are deleted, and the creator is notified"
+  - "Given a member session, then no admin route or action is reachable (cl-00 holds)"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/creator-lines/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/creator-lines/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/creators (new)"
+  - file: "packages/adapter-clerk/src"
+  - file: "packages/adapter-postgres/src (creators tables)"
+  - file: "packages/print-art/src"
+  - file: "packages/admin-ui/src"
+  - file: "apps/reference-storefront/app (creator + admin moderation routes)"
+  - file: ".pHive/CONTEXT.md"
+
+metric:
+  applies: true
+  statement: "Time from submission to a moderation decision on the demo, shown in the moderation queue; target under 48h once real creators exist."
+  owner: tester
+
+notes: |
+  Planning only. Do not execute until the owner approves the creator-lines epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.

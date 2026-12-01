@@ -1,0 +1,69 @@
+name: restaurant-pos
+title: "Restaurant plugin set: PoS, menu and ingredients, kitchen display, printers"
+target_codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+methodology: tdd
+version_bump: minor
+sidecar_retention: transient
+status: planned-awaiting-owner
+
+git_flow:
+  base_branch: master
+  branch_strategy: per-epic
+
+stories:
+  - id: rp-00-catalog-channels
+    title: "Catalog channels, per-channel availability and price lists; web checkout refuses unavailable items"
+    complexity: medium
+    depends_on: []
+  - id: rp-01-in-person-orders-and-tax
+    title: "Orders: pos channel, open/sent/paid/closed, tenders, tax and tip totals; TaxRates port"
+    complexity: high
+    depends_on: [rp-00-catalog-channels]
+  - id: rp-02-customization-multiselect
+    title: "Generalize customization: multi-select choices, optional print fields, choice adjustments"
+    complexity: medium
+    depends_on: []
+  - id: rp-03-menu-ingredients-recipes
+    title: "Menu package: ingredients, recipes per SKU, stations, costing, allergens, management view"
+    complexity: high
+    depends_on: [rp-02-customization-multiselect]
+  - id: rp-04-devices-staff-pos
+    title: "Device enrollment, staff PINs, PoS v1 (online): tables, modifiers, tenders, tips, receipts"
+    complexity: high
+    depends_on: [rp-01-in-person-orders-and-tax, rp-03-menu-ingredients-recipes]
+  - id: rp-05-kitchen-and-printing
+    title: "Kitchen display and printing: tickets written with the order, KDS, expo, ESC/POS chits and receipts"
+    complexity: high
+    depends_on: [rp-04-devices-staff-pos]
+  - id: rp-06-depletion-and-86
+    title: "Ingredient depletion and 86 per channel, with void restock and waste"
+    complexity: medium
+    depends_on: [rp-05-kitchen-and-printing]
+  - id: rp-07-service-features
+    title: "Coursing, split checks, comps and voids with manager approval, end-of-day report"
+    complexity: high
+    depends_on: [rp-05-kitchen-and-printing]
+  - id: rp-08-web-pickup-ordering
+    title: "(Blocked: waits on Don) Web pickup ordering with time slots, plus agent ordering"
+    complexity: high
+    depends_on: [rp-05-kitchen-and-printing]
+  - id: rp-09-docs-and-closeout
+    title: "Docs, CONTEXT terms, create-store --plugins restaurant, backlog closeout"
+    complexity: medium
+    depends_on: [rp-06-depletion-and-86, rp-07-service-features]
+  - id: rp-10-offline-queue
+    title: "(Later) Offline PoS queue, Android first"
+    complexity: high
+    depends_on: [rp-07-service-features]
+  - id: rp-11-push-feed
+    title: "(Later) Push feed adapter for the KDS (Supabase Realtime)"
+    complexity: medium
+    depends_on: [rp-05-kitchen-and-printing]
+  - id: rp-12-card-present
+    title: "(Blocked on owner) Card-present payments: Stripe Terminal or Square"
+    complexity: high
+    depends_on: [rp-07-service-features]
+  - id: rp-13-reserved-table-source
+    title: "(Blocked: after Reserved #321) Reserved TableSource adapter"
+    complexity: medium
+    depends_on: [rp-04-devices-staff-pos]

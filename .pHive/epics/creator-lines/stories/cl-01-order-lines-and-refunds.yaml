@@ -1,0 +1,65 @@
+id: cl-01-order-lines-and-refunds
+epic: creator-lines
+title: "Order lines carry lineId, productId, list price; refunds and disputes are recorded"
+status: pending
+complexity: high
+methodology: tdd
+depends_on: []
+
+description: |
+  checkout-orders: OrderLineItem gains optional lineId, productId and listPriceAtPurchase. priceAtPurchase
+  already holds the net amount after discounts (service.ts:254-270, promotions spreadCartDiscount), so leave it
+  alone. Postgres stores items as JSONB, so no DDL is needed; old orders read with the fields absent. Add
+  recordRefund(orderId, lines | "all", reason) (bookkeeping only; no money moves) and a recordDispute
+  (opened/won/lost), each publishing checkout.order.refunded or checkout.order.disputed. Map the Stripe
+  (charge.refunded, charge.dispute.*) and PayPal refund webhooks onto them. Also fix the stale "cart scope stays
+  pass-through" comment. The shop vendors these packages, so everything must be inert for a store that never
+  calls the new functions.
+
+acceptance_criteria:
+  - "Given a new order, then every line has a unique lineId, its productId and the pre-discount list price"
+  - "Given an order stored before this change, then it reads and checks out of every code path unchanged"
+  - "Given a Stripe charge.refunded or dispute webhook (fixture), then the matching event is published once (idempotent on redelivery)"
+  - "Given a store that never uses refunds, then the existing checkout, order and webhook test suites pass unmodified"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/creator-lines/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/creator-lines/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/checkout-orders/src/types.ts"
+  - file: "packages/checkout-orders/src/service.ts"
+  - file: "packages/adapter-postgres/src/orders.ts"
+  - file: "packages/payments/src"
+  - file: "packages/adapter-paypal/src/index.ts"
+  - file: "packages/promotions/src/service.ts"
+
+metric:
+  applies: false
+  justification: "Plumbing or gated work whose observable outcome is covered by the acceptance criteria and by a downstream story's metric."
+
+notes: |
+  Planning only. Do not execute until the owner approves the creator-lines epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.

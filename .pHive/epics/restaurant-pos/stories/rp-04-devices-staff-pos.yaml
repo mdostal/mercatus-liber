@@ -1,0 +1,64 @@
+id: rp-04-devices-staff-pos
+epic: restaurant-pos
+title: "Device enrollment, staff PINs, PoS v1 (online): tables, modifiers, tenders, tips, receipts"
+status: pending
+complexity: high
+methodology: tdd
+depends_on: [rp-01-in-person-orders-and-tax, rp-03-menu-ingredients-recipes]
+
+description: |
+  Read the design's 'Revision after grill round 1' first; it overrides the proposal.
+  An admin (Clerk admin role, post-PR #99) enrolls a device: long random token in an httpOnly cookie, scoped to one store
+  and to pos or kitchen, revocable. Staff {name, role cashier|server|cook|manager, PIN hashed with a per-store secret};
+  PINs select the person on an enrolled device only; rate-limited, lock after 5 failures. Routes /demo/[slug]/pos (and
+  /pos single-tenant) gated by the device token. Installable PWA shell (manifest; offline is a later story). Order entry
+  from the PoS catalog's menu sections, modifier sheets with min/max, notes and guest allergy flag, order types (dine-in
+  with table, takeout), Table {name, zoneId, seats} list as the built-in TableSource. Tenders: cash, external terminal.
+  Tips. Receipt via browser print; email receipt if the store has an email adapter [not verified which exists].
+
+acceptance_criteria:
+  - "Given an un-enrolled browser, then /pos shows the enroll screen and no menu or orders"
+  - "Given an enrolled tablet and a valid PIN, when a server rings up a dine-in order with modifiers and settles cash, then the order is paid with correct tax, tip and change"
+  - "Given 5 wrong PINs, then that staff login locks and the attempt is in the audit log"
+  - "Given a revoked device, then its next request is refused"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/restaurant-pos/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/restaurant-pos/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/pos (new)"
+  - file: "packages/checkout-orders/src"
+  - file: "apps/reference-storefront/app/demo/[demoSlug]/pos (new)"
+  - file: "apps/reference-storefront/proxy.ts"
+
+metric:
+  applies: true
+  statement: "Taps to ring up a two-item order with one modifier and settle cash: target 10 or fewer, measured in the fixture walkthrough."
+  owner: tester
+
+notes: |
+  Planning only. Do not execute until the owner approves the restaurant-pos epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.

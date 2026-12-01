@@ -1,0 +1,62 @@
+id: cl-04-design-to-line
+epic: creator-lines
+title: "Approved design becomes products in the creator's line, with a creator page"
+status: pending
+complexity: high
+methodology: tdd
+depends_on: [cl-03-earnings-ledger]
+
+description: |
+  Store-defined product templates (a Printful catalog product, placements, price rule). Approve design +
+  pick templates (admin only in v1) runs the existing planPrintfulProduct, applyPrintfulProduct, setPrintfulArt
+  (with a signed read URL; Printful copies the file), mockups, readiness (plus the earnings check), publish. Each
+  active creator gets a CreatorLine {catalogId, creatorId} using the epic-110 sales catalog; /lines/[lineSlug]
+  shows the creator header and /creators/[handle] redirects to it. "Design by <name>" in copy and JSON-LD
+  additionalProperty designer; feed brand stays the store's. Facetable creator attribute for search.
+
+acceptance_criteria:
+  - "Given an approved demo design and two templates, then two published products appear in the creator's line with mockups, and buying one accrues earnings"
+  - "Given /creators/<handle>, then it redirects to the line page with the creator header"
+  - "Given product JSON-LD and the feed, then brand is the store and designer is the creator; cost never appears in any public or MCP response"
+
+steps:
+  - id: research
+    description: Re-read the design discussion's "Revision after grill round 1" and the files under context; confirm every repo fact before relying on it.
+    agent: researcher
+  - id: test-spec
+    description: Write failing tests from the acceptance criteria without reading new implementation code.
+    agent: tester
+    depends_on: [research]
+  - id: implement
+    description: Make the tests pass without editing them.
+    agent: developer
+    depends_on: [test-spec]
+  - id: review
+    description: Review against acceptance criteria, the security notes, and repo conventions (CONTEXT.md).
+    agent: reviewer
+    depends_on: [implement]
+  - id: integrate
+    description: Full monorepo test/typecheck/build green; open a PR to master; merge only after the owner has approved this epic.
+    agent: developer
+    depends_on: [review]
+
+context:
+  codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+  design: .pHive/epics/creator-lines/docs/design-discussion.md (read the 'Revision after grill round 1' section; it overrides the proposal)
+  grill: .pHive/epics/creator-lines/docs/grill-record.md
+
+files_to_modify:
+  - file: "packages/creators/src"
+  - file: "packages/adapter-printful/src"
+  - file: "packages/catalog/src/catalog-entity.ts"
+  - file: "packages/agent-commerce/src/feed.ts"
+  - file: "apps/reference-storefront/app/(store)/lines"
+
+metric:
+  applies: true
+  statement: "Approved design to purchasable products on the demo: one admin action, under 5 minutes including mockups."
+  owner: tester
+
+notes: |
+  Planning only. Do not execute until the owner approves the creator-lines epic. Shop ops, Stripe live keys and
+  paid services stay out of scope per the standing rules.

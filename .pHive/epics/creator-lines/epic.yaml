@@ -1,0 +1,57 @@
+name: creator-lines
+title: "Creator lines: outside designers, their own lines, earnings, contests"
+target_codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+methodology: tdd
+version_bump: minor
+sidecar_retention: transient
+status: planned-awaiting-owner
+
+git_flow:
+  base_branch: master
+  branch_strategy: per-epic
+
+stories:
+  - id: cl-00-admin-fail-closed
+    title: "Admin access fails closed: no explicit admin role, no admin"
+    complexity: medium
+    depends_on: []
+  - id: cl-01-order-lines-and-refunds
+    title: "Order lines carry lineId, productId, list price; refunds and disputes are recorded"
+    complexity: high
+    depends_on: []
+  - id: cl-02-creators-designs-moderation
+    title: "Creators package: member sign-in, profiles, design upload to private storage, moderation and takedown"
+    complexity: high
+    depends_on: [cl-00-admin-fail-closed]
+  - id: cl-03-earnings-ledger
+    title: "Earnings ledger: accrue on paid, hold, reverse on refund/dispute, reconcile, statements"
+    complexity: high
+    depends_on: [cl-01-order-lines-and-refunds, cl-02-creators-designs-moderation]
+  - id: cl-04-design-to-line
+    title: "Approved design becomes products in the creator's line, with a creator page"
+    complexity: high
+    depends_on: [cl-03-earnings-ledger]
+  - id: cl-05-manual-payouts
+    title: "Manual payouts with tax-form gate and closure rules"
+    complexity: medium
+    depends_on: [cl-03-earnings-ledger]
+  - id: cl-06-contests
+    title: "Design contests: entries, member voting for a shortlist, judges pick, winner to products"
+    complexity: high
+    depends_on: [cl-04-design-to-line]
+  - id: cl-07-agents-and-marketing
+    title: "Agents and marketing: read-only agent tools, share kit, webhooks, store-api"
+    complexity: medium
+    depends_on: [cl-04-design-to-line]
+  - id: cl-08-docs-and-closeout
+    title: "Docs, store checklist, create-store option, backlog closeout"
+    complexity: medium
+    depends_on: [cl-05-manual-payouts, cl-07-agents-and-marketing]
+  - id: cl-09-stripe-connect-payouts
+    title: "Stripe Connect payout adapter (next after manual payouts)"
+    complexity: high
+    depends_on: [cl-05-manual-payouts]
+  - id: cl-10-more-backends
+    title: "(Later) Creators repositories for Mongo, SQLite and Convex"
+    complexity: medium
+    depends_on: [cl-08-docs-and-closeout]
