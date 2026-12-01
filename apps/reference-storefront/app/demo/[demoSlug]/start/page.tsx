@@ -152,6 +152,9 @@ export default async function StartHerePage({ params }: { params: Promise<{ demo
               This deployment authenticates admin access via <strong>Clerk</strong>. Visit{" "}
               <Link href={`/demo/${demoSlug}/admin`}>{`/demo/${demoSlug}/admin`}</Link> and sign in (or create an
               account) through Clerk&rsquo;s own hosted flow.
+              {process.env.ADMIN_OPEN_VIEWER === "on"
+                ? " A new account can look around read-only; buyers' names and addresses stay hidden."
+                : " A new account needs the store owner to grant it an admin role."}
             </p>
           ) : adminViewerPassword ? (
             <>

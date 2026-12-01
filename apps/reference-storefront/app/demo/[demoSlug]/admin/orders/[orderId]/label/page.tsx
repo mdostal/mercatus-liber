@@ -41,7 +41,10 @@ export default async function OrderLabelPage({
   if (!isDemoSlug(demoSlug)) notFound();
   const orderId = decodeURIComponent(rawOrderId);
   const query = await searchParams;
-  const { checkout, orderLabels, fulfillment } = await getServicesForDemo(demoSlug);
+  const { checkout, orderLabels, fulfillment, adminAuth } = await getServicesForDemo(demoSlug);
+  // Read-only viewers (on a public demo, any stranger) never see a buyer's
+  // name or address.
+  const canSeeBuyer = (await adminAuth.getCurrentSession())?.role !== "viewer";
   const order = await checkout.getOrder(orderId);
   if (!order) notFound();
 
@@ -90,7 +93,7 @@ export default async function OrderLabelPage({
       ) : (
         <>
           <p>
-            Provider: {orderLabels.provider}. Ships to {order.shippingInfo.name}, {order.shippingInfo.address}.
+            Provider: {orderLabels.provider}. {canSeeBuyer ? <>Ships to {order.shippingInfo.name}, {order.shippingInfo.address}.</> : <>The buyer&rsquo;s name and address are hidden from read-only viewers.</>}
           </p>
 
           {voidable.length > 0 ? (

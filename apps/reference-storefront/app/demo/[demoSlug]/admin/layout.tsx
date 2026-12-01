@@ -44,6 +44,18 @@ export default async function AdminLayout({
   const session = await adminAuth.getCurrentSession();
 
   if (!session) {
+    // With Clerk, the proxy has already made the visitor sign in, so no
+    // session here means a signed-in account without an admin role.
+    // Redirecting to sign-in would loop; say so instead.
+    if (clerkConfigured) {
+      return (
+        <main style={{ maxWidth: 480, margin: "80px auto", padding: 24 }}>
+          <h1 style={{ fontSize: 20 }}>No admin access</h1>
+          <p>You&rsquo;re signed in, but this account hasn&rsquo;t been given an admin role for this store. Ask the store owner to grant one.</p>
+          <UserButton />
+        </main>
+      );
+    }
     redirect(`/sign-in?redirect_url=${encodeURIComponent(`/demo/${demoSlug}/admin`)}`);
   }
 

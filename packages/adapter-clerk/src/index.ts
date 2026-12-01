@@ -7,16 +7,17 @@ const VALID_ROLES: readonly AdminRole[] = ["owner", "admin", "viewer"];
 /**
  * Reads whatever `publicMetadata.role` happens to hold -- untyped JSON set by
  * a dashboard operator, a prior write from this package, or nothing at all --
- * and resolves it to a known AdminRole. Anything that isn't exactly one of
- * the three valid role strings (missing, wrong type, typo'd value, etc.)
- * resolves to "viewer".
+ * and resolves it to a known AdminRole, or `unassigned` when it isn't exactly
+ * one of the three valid role strings (missing, wrong type, typo'd value).
  *
- * Fail CLOSED: malformed or absent role metadata must never grant "admin" or
- * "owner" access. This is the single choke point every code path below goes
- * through, so there is exactly one place that decision is made.
+ * Fail CLOSED: a Clerk user is not an admin just because they have a Clerk
+ * account. With public sign-up on, anyone can have one. Unassigned users get
+ * `unassignedRole` (default null: no admin session at all). A public demo can
+ * opt in to `"viewer"` so strangers can look around read-only. This is the
+ * single choke point every code path below goes through.
  */
-function toAdminRole(value: unknown): AdminRole {
-  return typeof value === "string" && (VALID_ROLES as readonly string[]).includes(value) ? (value as AdminRole) : "viewer";
+function toAdminRole(value: unknown, unassignedRole: AdminRole | null): AdminRole | null {
+  return typeof value === "string" && (VALID_ROLES as readonly string[]).includes(value) ? (value as AdminRole) : unassignedRole;
 }
 
 /**
@@ -36,9 +37,13 @@ function resolveEmail(user: ClerkAdminUserLike): string {
   return user.primaryEmailAddress?.emailAddress ?? user.emailAddresses?.[0]?.emailAddress ?? "";
 }
 
-function toSessionEntry(user: ClerkAdminUserLike): { userId: string; email: string; role: AdminRole } {
-  return { userId: user.id, email: resolveEmail(user), role: toAdminRole(user.publicMetadata?.role) };
+function toSessionEntry(user: ClerkAdminUserLike, unassignedRole: AdminRole | null): { userId: string; email: string; role: AdminRole } | null {
+  const role = toAdminRole(user.publicMetadata?.role, unassignedRole);
+  return role ? { userId: user.id, email: resolveEmail(user), role } : null;
 }
+
+/** Page size for listing Clerk users (Clerk's maximum). */
+const USER_PAGE = 500;
 
 /**
  * The subset of the Clerk Backend SDK's `ClerkClient["users"]` resource this
@@ -66,6 +71,13 @@ export interface ClerkAdminAuthAdapterDeps {
   currentUser?: () => Promise<ClerkAdminUserLike | null>;
   /** Resolves the Backend SDK's `users` resource. Real default: `(await clerkClient()).users` from `@clerk/nextjs/server`. */
   users?: () => Promise<ClerkAdminBackendUsers>;
+  /**
+   * What a signed-in Clerk user with no valid `publicMetadata.role` gets.
+   * Default `null`: no admin session (they see "no admin access"). Set
+   * `"viewer"` only for a public demo that wants strangers to browse the
+   * admin read-only; viewers never see buyers' personal details.
+   */
+  unassignedRole?: AdminRole | null;
 }
 
 /**
@@ -83,6 +95,7 @@ export interface ClerkAdminAuthAdapterDeps {
  * ambient Next.js App Router request context themselves.
  */
 export function createClerkAdminAuthAdapter(deps?: ClerkAdminAuthAdapterDeps): AdminAuthAdapter {
+  const unassignedRole = deps?.unassignedRole ?? null;
   const getAuth: NonNullable<ClerkAdminAuthAdapterDeps["auth"]> =
     deps?.auth ??
     (async () => {
@@ -112,13 +125,24 @@ export function createClerkAdminAuthAdapter(deps?: ClerkAdminAuthAdapterDeps): A
       const user = await getCurrentUser();
       if (!user) return null;
 
-      return toSessionEntry(user);
+      return toSessionEntry(user, unassignedRole);
     },
 
     async listAdminUsers(): Promise<{ userId: string; email: string; role: AdminRole }[]> {
       const users = await getUsers();
-      const { data } = await users.getUserList();
-      return data.map(toSessionEntry);
+      const entries: { userId: string; email: string; role: AdminRole }[] = [];
+      for (let offset = 0; ; offset += USER_PAGE) {
+        const { data } = await users.getUserList({ limit: USER_PAGE, offset });
+        // Only users with an explicit role: an unassigned sign-up isn't an
+        // admin (even on an open-viewer demo), so it isn't listed here. Grant
+        // a first role in the Clerk dashboard (publicMetadata.role).
+        for (const user of data) {
+          const entry = toSessionEntry(user, null);
+          if (entry) entries.push(entry);
+        }
+        if (data.length < USER_PAGE) break;
+      }
+      return entries;
     },
 
     async setAdminUserRole(userId: string, role: AdminRole): Promise<void> {
