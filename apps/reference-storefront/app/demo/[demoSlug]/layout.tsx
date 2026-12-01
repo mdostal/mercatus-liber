@@ -8,6 +8,8 @@ import { NavBlueprintBar } from "../../../components/nav-blueprint-bar";
 import { NavRail } from "../../../components/nav-rail";
 import { NavTopBar } from "../../../components/nav-top-bar";
 import { BrokenImageFallback } from "../../../components/broken-image-fallback";
+import { WebMcpTools } from "../../../components/webmcp-tools";
+import { agentAccess } from "../../../lib/agent-commerce";
 import { readOrBackendUnreachable } from "../../../lib/backend-unreachable";
 import { DEMO_REGISTRY, DEMO_SLUGS, isDemoSlug, type DemoSlug } from "../../../lib/demos";
 import { resolvePageTemplateOverride } from "../../../lib/resolve-page-template";
@@ -433,6 +435,8 @@ export default async function DemoLayout({
           ))}
         </nav>
         <BrokenImageFallback />
+        {/* Shopper tools for an agent in the buyer's browser (WebMCP), when agent access is on. */}
+        {agentAccess().mcp && <WebMcpTools endpoint={`/demo/${demoSlug}/mcp`} />}
         <NavChrome
           demoSlug={demoSlug}
           displayName={DEMO_REGISTRY[demoSlug].displayName}

@@ -116,6 +116,33 @@ Totals follow ACP's conventions: positive amounts with `display_text`, the code'
 `items` (the spec's schema and its examples disagree). The product feed (above) is the other half
 of selling through ChatGPT; its rows say `is_eligible_checkout: false` until delegated payment is on.
 
+## Agents in the buyer's browser (WebMCP)
+
+[WebMCP](https://webmachinelearning.github.io/webmcp/) lets a page offer tools to an agent
+running in the browser. Storefront pages register the same shopper tools through
+`document.modelContext.registerTool` (or `navigator.modelContext` on older trial builds), and
+each tool runs by calling the store's own MCP endpoint, so the answers and rules are identical.
+The entry point is browser-only and pulls in no MCP SDK:
+
+```tsx
+"use client";
+import { useEffect } from "react";
+import { registerWebMcpTools } from "@mercatus-liber/agent-commerce/webmcp";
+
+export function WebMcpTools({ endpoint }: { endpoint: string }) {
+  useEffect(() => {
+    const controller = new AbortController();
+    void registerWebMcpTools({ endpoint, signal: controller.signal });
+    return () => controller.abort();
+  }, [endpoint]);
+  return null;
+}
+```
+
+It does nothing in browsers without WebMCP, or when agent access is off. As of late 2026 WebMCP
+is a W3C Community Group draft, in origin trials in Chrome and Edge, with a testing flag at
+`chrome://flags/#enable-webmcp-testing`.
+
 ## Turning it off
 
 - Everything: set `AGENT_ACCESS=off` in the store's environment. On Vercel, redeploy for an
