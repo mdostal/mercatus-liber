@@ -32,6 +32,8 @@ export interface StoreUrls {
   checkoutCancel: string;
   /** This store's MCP endpoint. */
   mcp: string;
+  /** The store's product feed (JSON Lines), when it serves one. Listed in llms.txt. */
+  feed?: string;
 }
 
 export interface ShopperCatalog {
@@ -48,6 +50,8 @@ export interface ShopperCatalog {
    * list price. Without it agents quote list prices, which overstate sale items.
    */
   salePrice?(sku: Sku): Promise<Money | null>;
+  /** Every product in the store, for the product feed. Without it, an empty search lists them. */
+  listProducts?(): Promise<Product[]>;
   /** The store's categories and product lines. Turns on list_categories and the category filter in search_products. */
   listCategories?(): Promise<AgentCategory[]>;
   /** Product ids in a category or line, by its id or slug; null when there's no such category. Needed for the category filter. */

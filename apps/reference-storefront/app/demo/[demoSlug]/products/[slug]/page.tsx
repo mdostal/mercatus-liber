@@ -11,6 +11,8 @@ import { RecommendationShelf, resolvePdpRecommendations } from "../../../../../c
 import { PdpCustomizable } from "../../../../../components/pdp-customizable";
 import { addCustomizedToCartAction, addToCartAction, quoteCustomizationAction, submitReviewAction } from "../../../../../lib/actions";
 import { isDemoSlug } from "../../../../../lib/demos";
+import { createCatalogView, productJsonLd } from "@mercatus-liber/agent-commerce";
+import { AGENT_SELLER_DETAILS, agentCommerceDeps } from "../../../../../lib/agent-commerce";
 import { breadcrumbList, JsonLd, type BreadcrumbItem } from "../../../../../lib/json-ld";
 import { resolvePageTemplateOverride } from "../../../../../lib/resolve-page-template";
 import { isCustomizableProduct } from "../../../../../lib/seed";
@@ -29,56 +31,6 @@ function truncateDescription(text: string): string {
   const truncated = text.slice(0, DESCRIPTION_MAX_LENGTH);
   const lastSpace = truncated.lastIndexOf(" ");
   return `${truncated.slice(0, lastSpace > 0 ? lastSpace : DESCRIPTION_MAX_LENGTH)}...`;
-}
-
-/**
- * seo-02: builds the real schema.org `offers` value for a PDP's Product
- * JSON-LD, reusing the exact `viewModel.skus`/`stockBySkuId` data already
- * computed by ProductPage below (no redundant fetch) -- a single real
- * `Offer` for a single-SKU product (the common case), a real `AggregateOffer`
- * (low/high price across the product's own real SKUs) when it has more than
- * one, matching schema.org's own guidance for a variant product. Returns
- * undefined for the (unexpected) zero-SKU case rather than emitting a
- * fabricated price.
- */
-function buildProductOffers(
-  skus: { id: string; price: { amount: number; currency: string } }[],
-  stockBySkuId: Record<string, number | null>,
-  url: string,
-): Record<string, unknown> | undefined {
-  if (skus.length === 0) return undefined;
-
-  const currency = skus[0]!.price.currency;
-  const amounts = skus.map((sku) => sku.price.amount);
-  // A `null` entry means no StockLevel record exists at all -- this SKU is
-  // not inventory-tracked (e.g. a bookable service, per
-  // docs/subsystems/11-inventory.md's "no stock record" convention), never
-  // "confirmed zero." Only a real, tracked non-positive quantity counts as
-  // out of stock; untracked SKUs are always treated as available.
-  const anyInStock = skus.some((sku) => {
-    const level = stockBySkuId[sku.id];
-    return level === null || level === undefined || level > 0;
-  });
-  const availability = anyInStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
-
-  if (skus.length === 1) {
-    return {
-      "@type": "Offer",
-      priceCurrency: currency,
-      price: (amounts[0]! / 100).toFixed(2),
-      availability,
-      url,
-    };
-  }
-
-  return {
-    "@type": "AggregateOffer",
-    priceCurrency: currency,
-    lowPrice: (Math.min(...amounts) / 100).toFixed(2),
-    highPrice: (Math.max(...amounts) / 100).toFixed(2),
-    offerCount: skus.length,
-    availability,
-  };
 }
 
 /**
@@ -166,22 +118,39 @@ export default async function ProductPage({
   if (productCustomization && firstSku && (await pricing.getRules(viewModel.product.id))) {
     const [palette, finishes, artStyles] = await Promise.all([customization.listPalette(), customization.listFinishTiers(), customization.listArtStyles()]);
     const productId = viewModel.product.id;
+    // Made-to-order products get structured data too: the base price from the same catalog view agents use.
+    const customAgentDeps = await agentCommerceDeps(demoSlug);
+    const customImages = (viewModel.product.images ?? [])
+      .map((image) => resolveProductImageUrl(media, { images: [image] }))
+      .filter((url): url is string => url !== null);
+    const customJsonLd = productJsonLd(
+      {
+        ...(await createCatalogView(customAgentDeps).toAgentProduct(viewModel.product)),
+        url: canonicalUrl(`/demo/${demoSlug}/products/${viewModel.product.slug}`),
+        images: customImages.map((url) => ({ url, alt: viewModel.product.title })),
+      },
+      customAgentDeps.store,
+      AGENT_SELLER_DETAILS,
+    );
     return (
-      <PdpCustomizable
-        title={viewModel.product.title}
-        description={viewModel.product.description}
-        imageUrl={resolveProductImageUrl(media, viewModel.product, { width: 800, height: 600, fit: "cover" })}
-        imageAlt={resolveProductImageAlt(viewModel.product)}
-        palette={palette}
-        finishes={finishes}
-        artStyles={artStyles}
-        customization={productCustomization}
-        currency={firstSku.price.currency}
-        nameLabel="Name to embroider"
-        cartHref={`/demo/${demoSlug}/cart`}
-        quote={quoteCustomizationAction.bind(null, demoSlug, productCustomization.id, productId)}
-        addToCart={addCustomizedToCartAction.bind(null, demoSlug, productCustomization.id, productId, firstSku.id)}
-      />
+      <>
+        <JsonLd data={customJsonLd} />
+        <PdpCustomizable
+          title={viewModel.product.title}
+          description={viewModel.product.description}
+          imageUrl={resolveProductImageUrl(media, viewModel.product, { width: 800, height: 600, fit: "cover" })}
+          imageAlt={resolveProductImageAlt(viewModel.product)}
+          palette={palette}
+          finishes={finishes}
+          artStyles={artStyles}
+          customization={productCustomization}
+          currency={firstSku.price.currency}
+          nameLabel="Name to embroider"
+          cartHref={`/demo/${demoSlug}/cart`}
+          quote={quoteCustomizationAction.bind(null, demoSlug, productCustomization.id, productId)}
+          addToCart={addCustomizedToCartAction.bind(null, demoSlug, productCustomization.id, productId, firstSku.id)}
+        />
+      </>
     );
   }
 
@@ -296,38 +265,20 @@ export default async function ProductPage({
   // the breadcrumb's middle hop) -- never invented labels/prices.
   const productPath = `/demo/${demoSlug}/products/${viewModel.product.slug}`;
   const productUrl = canonicalUrl(productPath);
-  const offers = buildProductOffers(viewModel.skus, stockBySkuId, productUrl);
-  // image-cdn epic: schema.org's real convention for a Product's photos is
-  // an `image` field holding an array of URLs -- every real photo this
-  // product has (not just the primary one), each resolved through the same
-  // media adapter as the on-page <img>. Omitted entirely (not an empty
-  // array) when the product has no `images` at all, same "never fabricate"
-  // discipline as buildProductOffers above.
+  // image-cdn epic: every photo, resolved through the same media adapter as the on-page <img>.
   const productImages = viewModel.product.images
     ?.map((image) => resolveProductImageUrl(media, { images: [image] }))
     .filter((url): url is string => url !== null);
-  const productJsonLd: Record<string, unknown> = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: viewModel.product.title,
-    description: viewModel.product.description,
-    url: productUrl,
-    ...(offers ? { offers } : {}),
-    ...(productImages && productImages.length > 0 ? { image: productImages } : {}),
-    // bare-basics epic: schema.org's real, documented AggregateRating shape
-    // (https://schema.org/AggregateRating) -- only ever emitted when this
-    // product has at least one real published review; never a fabricated
-    // rating for an unreviewed product.
-    ...(ratingSummary.count > 0
-      ? {
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: ratingSummary.average,
-            reviewCount: ratingSummary.count,
-          },
-        }
-      : {}),
-  };
+  // The same view of the product the agent tools and the product feed use: sale prices,
+  // stock and variants agree everywhere. A ProductGroup when it has variants.
+  const agentDeps = await agentCommerceDeps(demoSlug);
+  const agentProduct = await createCatalogView(agentDeps).toAgentProduct(viewModel.product);
+  const productJsonLdData = productJsonLd(
+    { ...agentProduct, url: productUrl, images: (productImages ?? []).map((url) => ({ url, alt: viewModel.product.title })) },
+    agentDeps.store,
+    // bare-basics epic: a rating only when the product has a real published review.
+    { rating: { average: ratingSummary.average, count: ratingSummary.count }, ...AGENT_SELLER_DETAILS },
+  );
 
   const productCategories = await marketingCatalog.listCategoriesForProduct(viewModel.product.id);
   const breadcrumbItems: BreadcrumbItem[] = [{ name: "Home", url: canonicalUrl(`/demo/${demoSlug}`) }];
@@ -345,7 +296,7 @@ export default async function ProductPage({
 
   return (
     <>
-      <JsonLd data={productJsonLd} />
+      <JsonLd data={productJsonLdData} />
       <JsonLd data={breadcrumbList(breadcrumbItems)} />
       <InteractionTracker eventName="product_viewed" properties={{ productId: viewModel.product.id, slug: viewModel.product.slug, ...(icid ? { icid } : {}) }} />
       {bundle ? (

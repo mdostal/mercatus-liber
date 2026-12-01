@@ -1,11 +1,14 @@
 import {
   createRateLimiter,
+  customizationAgentHooks,
   resolveAgentAccess,
   type AgentAccessConfig,
   type AgentCategory,
   type AgentCommerceDeps,
   type ResolvedAgentAccess,
+  type SellerDetails,
 } from "@mercatus-liber/agent-commerce";
+import { defaultSelection, priceLine, type LineInput } from "@mercatus-liber/customization";
 import { salePriceFor, type StoreApiPromotion } from "@mercatus-liber/store-api";
 import { DEMO_REGISTRY, listProductsForDemo, type DemoSlug } from "./demos";
 import { listLinesForDemo } from "./lines";
@@ -27,6 +30,9 @@ export function agentAccess(): ResolvedAgentAccess {
 
 /** Per-instance brake on each client: 60 requests a minute (best effort on serverless). */
 export const agentRateLimit = createRateLimiter({ perMinute: 60 });
+
+/** What the product feed and product pages' structured data say about returns. */
+export const AGENT_SELLER_DETAILS: SellerDetails = { acceptsReturns: true, returnDays: 30 };
 
 /** Unpaid demo orders release their stock after this long (the sandbox never reports expiry). */
 const UNPAID_ORDER_MINUTES = 60;
@@ -83,6 +89,7 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
       checkoutSuccess: canonicalUrl(`${base}/order/confirmed`),
       checkoutCancel: canonicalUrl(`${base}/cart`),
       mcp: canonicalUrl(`${base}/mcp`),
+      feed: canonicalUrl(`${base}/feed.jsonl`),
     },
     catalog: {
       getProductBySlug: (slug) => services.catalog.getProductBySlug(slug),
@@ -90,6 +97,7 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
       getSku: (id) => services.catalog.getSku(id),
       listSkusByProduct: (productId) => services.catalog.listSkusByProduct(productId),
       isInStore: async (product) => (await storeProductIds()).has(product.id),
+      listProducts: () => listProductsForDemo(services.catalog, demoSlug),
       salePrice: async (sku) => {
         const sale = salePriceFor(sku, await livePromotions(), new Date());
         return sale ? { amount: sale.amount, currency: sku.price.currency } : null;
@@ -107,6 +115,36 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
         return scope ? scope.ids : null;
       },
     },
+    // Made-to-order products: the same validation and pricing as the product page's customizer.
+    customization: customizationAgentHooks({
+      source: {
+        ...services.customization,
+        // The product page offers the customizer only when the product also has pricing rules.
+        getProductCustomizationByProductId: async (productId) =>
+          (await services.pricing.getRules(productId)) ? services.customization.getProductCustomizationByProductId(productId) : null,
+        listPalette: () => services.customization.listPalette(),
+        listFinishTiers: () => services.customization.listFinishTiers(),
+        listArtStyles: () => services.customization.listArtStyles(),
+        getRegionChoices: (id, finishId, picks) => services.customization.getRegionChoices(id, finishId, picks),
+      },
+      priceLine: (id, productId, input) => priceLine({ customization: services.customization, pricing: services.pricing }, id, productId, input as LineInput),
+      addLine: ({ cartId, skuId, quantity, priced, currency }) =>
+        services.cart
+          .addItem(cartId, skuId, quantity, undefined, { customization: priced.line, unitPrice: { amount: priced.unitAmount, currency } })
+          .then(() => undefined),
+      defaultSkuId: async (product) => (await services.catalog.listSkusByProduct(product.id)).find((sku) => sku.status === "active")?.id ?? null,
+      defaultSelection: async (id, finishId) => {
+        const [made, palette, finishes] = await Promise.all([
+          services.customization.getProductCustomization(id),
+          services.customization.listPalette(),
+          services.customization.listFinishTiers(),
+        ]);
+        const finish = finishes.find((tier) => tier.id === finishId);
+        return made && finish ? defaultSelection(palette, made.regions, finish) : {};
+      },
+      currency: "USD",
+      nameLabel: "Name to embroider",
+    }),
     search: services.search,
     cart: services.cart,
     checkout: services.checkout,
