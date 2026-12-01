@@ -32,6 +32,11 @@ Every tool calls the same service a person's click would, so there is no second 
 pipeline. Protocol details (MCP today; UCP and ACP later) stay inside this package, so protocol
 changes touch one place.
 
+## Design notes
+- A cart id is a bearer token: the agent that holds it can change the cart. Handing a cart to a
+  buyer (`urls.resumeCart`) copies it into a cart only the buyer's browser holds, so the agent
+  can't change it afterwards; the payment page also shows the final items before anyone pays.
+
 ## Open questions
 - Shared rate-limit and idempotency stores exist for Postgres (`adapter-postgres`); other
   databases still count per instance.

@@ -48,6 +48,7 @@ const ORDERS_DDL = `
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS marketing_consent JSONB;
   CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id);
   CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+  CREATE INDEX IF NOT EXISTS idx_orders_cart_id ON orders(cart_id);
 `;
 
 interface OrderRow {
@@ -122,6 +123,11 @@ export function createPostgresOrderRepository(pool: Pool): OrderRepository {
     async listByCustomerId(customerId: string): Promise<Order[]> {
       await ready;
       const result = await pool.query<OrderRow>("SELECT * FROM orders WHERE customer_id = $1", [customerId]);
+      return result.rows.map(rowToOrder);
+    },
+    async listByCartId(cartId: string): Promise<Order[]> {
+      await ready;
+      const result = await pool.query<OrderRow>("SELECT * FROM orders WHERE cart_id = $1 ORDER BY created_at", [cartId]);
       return result.rows.map(rowToOrder);
     },
     async listAll(filter?: { status?: OrderStatus }): Promise<Order[]> {

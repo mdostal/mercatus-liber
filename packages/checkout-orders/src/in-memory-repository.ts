@@ -18,6 +18,12 @@ export function createInMemoryOrderRepository(): OrderRepository {
     async listByCustomerId(customerId: string): Promise<Order[]> {
       return [...orders.values()].filter((order) => order.customerId === customerId).map((order) => structuredClone(order));
     },
+    async listByCartId(cartId: string): Promise<Order[]> {
+      return [...orders.values()]
+        .filter((order) => order.cartId === cartId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map((order) => structuredClone(order));
+    },
     async listAll(filter?: { status?: Order["status"] }): Promise<Order[]> {
       return [...orders.values()]
         .filter((order) => !filter?.status || order.status === filter.status)

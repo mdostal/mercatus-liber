@@ -596,21 +596,34 @@ export function createAgentToolHandlers(deps: AgentCommerceDeps, access: Resolve
       const countryCode = requireString(input, "countryCode").toUpperCase();
       const found = await loadCart(cartId);
       if (found.items.length === 0 || !checkout.estimateShipping) throw new AgentInputError("Add something to the cart first.");
-      if (!shipsTo.includes(countryCode)) return { countryCode, options: [], note: `${store.name} ships to ${shipsTo.join(", ")} only.` };
+      const agentCheckout = shipsTo.includes(countryCode);
       const options = await checkout.estimateShipping({
         cartId,
         countryCode,
         ...(typeof input.postalCode === "string" && input.postalCode.trim() ? { postalCode: input.postalCode.trim() } : {}),
         ...(typeof input.region === "string" && input.region.trim() ? { region: input.region.trim() } : {}),
       });
+      const priced = options.map((option) => ({
+        label: option.label,
+        price: money(option.amount),
+        ...(option.estimatedDays ? { estimatedDays: option.estimatedDays } : {}),
+      }));
+      const cartLink = urls.resumeCart ? urls.resumeCart(cartId) : urls.cart;
+      if (!agentCheckout) {
+        // The store ships there, but agent checkout covers only shipsTo: the buyer finishes on the site.
+        return options.length
+          ? {
+              countryCode,
+              options: priced,
+              agentCheckout: false,
+              note: `Agent checkout ships to ${shipsTo.join(", ")} only. ${store.name} does ship here: send the buyer to ${cartLink} to check out on the site.`,
+            }
+          : { countryCode, options: [], agentCheckout: false, note: `${store.name} ships to ${shipsTo.join(", ")} only.` };
+      }
       return {
         countryCode,
-        options: options.map((option) => ({
-          label: option.label,
-          price: money(option.amount),
-          ...(option.estimatedDays ? { estimatedDays: option.estimatedDays } : {}),
-        })),
-        note: options.length ? "An estimate: the checkout page shows the final shipping and any tax." : "No shipping option for that address. The buyer can check on the cart page.",
+        options: priced,
+        note: options.length ? "An estimate: the checkout page shows the final shipping and any tax." : `No shipping option for that address. The buyer can check on ${cartLink}.`,
       };
     },
 

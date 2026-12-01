@@ -126,6 +126,8 @@ export interface OrderRepository {
   get(id: string): Promise<Order | null>;
   getByIdempotencyKey(key: string): Promise<Order | null>;
   listByCustomerId(customerId: string): Promise<Order[]>;
+  /** Orders started from one cart, oldest first. Optional: without it, listOrdersForCart scans listAll. */
+  listByCartId?(cartId: string): Promise<Order[]>;
   /** Every order regardless of customer, guest or not -- the admin-view read path. */
   listAll(filter?: { status?: OrderStatus }): Promise<Order[]>;
   save(order: Order): Promise<void>;

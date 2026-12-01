@@ -370,7 +370,11 @@ describe("help tools", () => {
         ? { items: [{ skuId: "s1", quantity: 2, unitAmount: usd(2250) }], discountTotal: usd(500), total: usd(4500), appliedCode: "SAVE10" }
         : { items: [{ skuId: "s1", quantity: 2, unitAmount: usd(2500) }], discountTotal: usd(0), total: usd(5000), appliedCode: null };
     deps.checkout.estimateShipping = async ({ countryCode, postalCode }) =>
-      countryCode === "US" ? [{ label: "Standard", amount: usd(postalCode?.startsWith("9") ? 799 : 599), estimatedDays: 5 }] : [];
+      countryCode === "US"
+        ? [{ label: "Standard", amount: usd(postalCode?.startsWith("9") ? 799 : 599), estimatedDays: 5 }]
+        : countryCode === "CA"
+          ? [{ label: "International", amount: usd(1499) }]
+          : [];
     return { ...built, tools: createAgentToolHandlers(deps, resolveAgentAccess(undefined, {})) };
   }
 
@@ -410,6 +414,9 @@ describe("help tools", () => {
     const de = (await tools.estimate_shipping!({ cartId, countryCode: "DE" })) as { options: unknown[]; note: string };
     expect(de.options).toEqual([]);
     expect(de.note).toMatch(/ships to US only/);
+    const ca = (await tools.estimate_shipping!({ cartId, countryCode: "CA" })) as { options: { price: { amount: number } }[]; agentCheckout: boolean; note: string };
+    expect(ca).toMatchObject({ agentCheckout: false, options: [{ price: { amount: 1499 } }] });
+    expect(ca.note).toMatch(/Agent checkout ships to US only.*does ship here.*shop.example\/cart/);
     await expect(tools.start_checkout!({ cartId, email: "a@b.co", discountCode: "NOPE" })).rejects.toThrow(/doesn't apply/);
     await tools.start_checkout!({ cartId, email: "a@b.co", discountCode: "save10" });
     expect(built.startCheckout).toHaveBeenLastCalledWith(expect.objectContaining({ couponCode: "SAVE10" }));

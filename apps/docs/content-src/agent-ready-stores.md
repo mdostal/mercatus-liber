@@ -47,7 +47,7 @@ there, so agents never see a tool the store can't answer:
 |---|---|---|
 | `list_categories` | `catalog.listCategories` | Categories and product lines, with ids and pages. With `catalog.listProductIdsInCategory`, `search_products` takes a `category` |
 | `check_discount_code` | `checkout.previewCheckout` | Whether a code applies to the cart and what it saves. Tries the code as typed, then upper-cased, and returns the exact code to pass on |
-| `estimate_shipping` | `checkout.estimateShipping` | Shipping options and prices for the cart to a country and postal code |
+| `estimate_shipping` | `checkout.estimateShipping` | Shipping options and prices for the cart to a country and postal code. For a country the store ships to but agent checkout doesn't cover (outside `shipsTo`), it quotes the site's price and sends the buyer to the cart link |
 | `get_customization_options`, `price_customization` | `customization` | What a buyer can personalize on a made-to-order product, and its price. `add_to_cart` then takes `slug` and `customization` |
 
 Admin tools (products, content, stock, lines) are never on this endpoint. Operators get those
@@ -165,6 +165,11 @@ is a W3C Community Group draft, in origin trials in Chrome and Edge, with a test
   has `createPostgresRateLimitStore(pool)` (and `createPostgresIdempotencyStore(pool)` for UCP and
   ACP replays), which keep the counts in the store's own database. The reference storefront uses
   them whenever it has Postgres.
+- A cart id works like a password: whoever holds it can change the cart. The page behind
+  `urls.resumeCart` should give the buyer their own copy of the agent's cart (the reference
+  storefront does), so once they take over, nobody else holding the id can change what they're
+  about to pay for. Refuse ids whose cart is empty or already paid for;
+  `checkout.listOrdersForCart(cartId)` answers that without reading every order.
 - A store whose carts don't survive between requests (in-memory carts on serverless) is
   browse-only for agents, and says so.
 
