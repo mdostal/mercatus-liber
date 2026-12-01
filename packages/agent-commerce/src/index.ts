@@ -7,3 +7,4 @@ export * from "./rate-limit.js";
 export * from "./catalog-view.js";
 export * from "./feed.js";
 export * from "./customization-adapter.js";
+export * from "./ucp.js";

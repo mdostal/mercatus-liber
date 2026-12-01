@@ -90,6 +90,8 @@ export async function agentCommerceDeps(demoSlug: DemoSlug): Promise<AgentCommer
       checkoutCancel: canonicalUrl(`${base}/cart`),
       mcp: canonicalUrl(`${base}/mcp`),
       feed: canonicalUrl(`${base}/feed.jsonl`),
+      ucp: canonicalUrl(`${base}/ucp/v1`),
+      resumeCart: (cartId) => canonicalUrl(`${base}/cart/resume?id=${encodeURIComponent(cartId)}`),
     },
     catalog: {
       getProductBySlug: (slug) => services.catalog.getProductBySlug(slug),

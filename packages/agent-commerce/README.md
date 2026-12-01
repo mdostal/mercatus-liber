@@ -25,6 +25,8 @@ checkout link. **On by default.** A store turns it off with `agentAccess: false`
   (`createCatalogView`), so prices and stock agree everywhere.
 - **`customizationAgentHooks`**, which plugs `@mercatus-liber/customization` into the
   personalization tools.
+- **UCP checkout sessions** (`handleUcpRequest`, `ucpProfile`): the Universal Commerce
+  Protocol's REST checkout, 2026-08-25. Buyers finish on the store's page at `continue_url`.
 
 ## How buying works
 
@@ -33,8 +35,8 @@ email. That returns the store's own hosted checkout link; the person opens it, c
 address and pays. The agent never handles card details, and the order is placed through the same
 checkout, inventory and webhook paths as a person clicking through the site.
 
-Agent payment without a page (delegated payment tokens such as Stripe's Shared Payment Tokens) and
-the UCP/ACP checkout protocols are later slices of the
+Agent payment without a page (delegated payment tokens such as Stripe's Shared Payment Tokens) is
+off until a store opts in; see the
 [agent-commerce epic](../../.pHive/epics/agent-commerce/docs/design-discussion.md).
 
 ## Guard rails

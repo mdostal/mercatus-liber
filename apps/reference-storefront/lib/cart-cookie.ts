@@ -38,3 +38,15 @@ export async function getOrCreateCartId(demoSlug: DemoSlug): Promise<string> {
   cookieStore.set(cartCookieName(demoSlug), created.id, { httpOnly: true, sameSite: "lax", path: "/" });
   return created.id;
 }
+
+/**
+ * Makes an existing cart this browser's cart, so a buyer can finish what an AI agent
+ * started for them (the agent hands over a link to /cart/resume). Route Handlers only.
+ */
+export async function adoptCartId(demoSlug: DemoSlug, cartId: string): Promise<boolean> {
+  const { cart } = await getServicesForDemo(demoSlug);
+  if (!(await cart.getCart(cartId))) return false;
+  const cookieStore = await cookies();
+  cookieStore.set(cartCookieName(demoSlug), cartId, { httpOnly: true, sameSite: "lax", path: "/" });
+  return true;
+}
