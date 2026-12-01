@@ -40,13 +40,31 @@ export async function getOrCreateCartId(demoSlug: DemoSlug): Promise<string> {
 }
 
 /**
- * Makes an existing cart this browser's cart, so a buyer can finish what an AI agent
- * started for them (the agent hands over a link to /cart/resume). Route Handlers only.
+ * Gives this browser its own copy of a cart an AI agent built, so a buyer can finish what the
+ * agent started (the agent hands over a link to /cart/resume). A copy, not the agent's cart
+ * itself: a cart id works like a password, so once the buyer has taken over, the agent (or
+ * anyone else holding the id) can no longer change what they're about to pay for. Lines that
+ * can't be bought any more are left out. Route Handlers only.
  */
 export async function adoptCartId(demoSlug: DemoSlug, cartId: string): Promise<boolean> {
   const { cart } = await getServicesForDemo(demoSlug);
-  if (!(await cart.getCart(cartId))) return false;
+  const source = await cart.getCart(cartId);
+  if (!source || source.items.length === 0) return false;
+  const copy = await cart.createCart();
+  for (const item of source.items) {
+    try {
+      await cart.addItem(
+        copy.id,
+        item.skuId,
+        item.quantity,
+        item.customizationNote,
+        item.customization ? { customization: item.customization, unitPrice: item.priceSnapshot } : undefined,
+      );
+    } catch {
+      // No longer for sale: the cart page shows what's left.
+    }
+  }
   const cookieStore = await cookies();
-  cookieStore.set(cartCookieName(demoSlug), cartId, { httpOnly: true, sameSite: "lax", path: "/" });
+  cookieStore.set(cartCookieName(demoSlug), copy.id, { httpOnly: true, sameSite: "lax", path: "/" });
   return true;
 }

@@ -3,7 +3,7 @@ import { adoptCartId } from "../../../../../lib/cart-cookie";
 import { isDemoSlug } from "../../../../../lib/demos";
 
 /**
- * Opens a cart an AI agent built in the buyer's own browser, then shows the cart page:
+ * Gives the buyer their own copy of a cart an AI agent built, then shows the cart page:
  * agents link here (?id=<cartId>) when the buyer wants to finish on the site. An unknown
  * id shows the buyer's own cart instead.
  */

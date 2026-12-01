@@ -221,6 +221,16 @@ describe("checkout-orders service", () => {
     expect(createPaymentSession).toHaveBeenCalledTimes(1);
   });
 
+  it("lists the orders started from a cart, and none for another cart", async () => {
+    await cartService.addItem(cartId, activeSkuId, 1);
+    const base = { shippingInfo: { name: "A", email: "a@example.com", address: "1 Main St" }, successUrl: "https://shop.example/success", cancelUrl: "https://shop.example/cancel" };
+    const first = await checkout.startCheckout({ ...base, cartId, idempotencyKey: "k-1" });
+    await cartService.addItem(cartId, activeSkuId, 1);
+    const second = await checkout.startCheckout({ ...base, cartId, idempotencyKey: "k-2" });
+    expect((await checkout.listOrdersForCart(cartId)).map((order) => order.id)).toEqual([first.order.id, second.order.id]);
+    expect(await checkout.listOrdersForCart("another-cart")).toEqual([]);
+  });
+
   it("transitions an order to paid when payments.payment.succeeded fires for its orderRef, and publishes checkout.order.paid", async () => {
     await cartService.addItem(cartId, activeSkuId, 1);
     const { order } = await checkout.startCheckout({

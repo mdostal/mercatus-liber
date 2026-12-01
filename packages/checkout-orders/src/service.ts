@@ -83,6 +83,8 @@ export interface PreviewCheckoutInput {
 export interface CheckoutOrdersService {
   startCheckout(input: StartCheckoutInput): Promise<CheckoutResult>;
   getOrder(id: string): Promise<Order | null>;
+  /** Orders started from this cart, oldest first: e.g. to tell whether a cart was already paid for. */
+  listOrdersForCart(cartId: string): Promise<Order[]>;
   /** Delegates directly to the repository -- exposed here so consumers (e.g. the account subsystem's OrderLookup) can depend on this service alone instead of reaching into the repository. */
   listOrdersByCustomer(customerId: string): Promise<Order[]>;
   /** All orders, guest or not -- the admin-view read path (see admin-janus-dogfood epic). */
@@ -318,6 +320,13 @@ export function createCheckoutOrdersService(deps: {
       await repository.save(withSession);
 
       return { order: withSession, redirectUrl: session.redirectUrl };
+    },
+
+    async listOrdersForCart(cartId: string): Promise<Order[]> {
+      if (repository.listByCartId) return repository.listByCartId(cartId);
+      return (await repository.listAll())
+        .filter((order) => order.cartId === cartId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     },
 
     async getOrder(id: string): Promise<Order | null> {
