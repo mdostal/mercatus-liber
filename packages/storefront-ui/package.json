@@ -13,6 +13,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./delivery-timeline": {
+      "types": "./dist/delivery-timeline.d.ts",
+      "default": "./dist/delivery-timeline.js"
     }
   },
   "scripts": {
@@ -24,7 +28,8 @@
   "dependencies": {
     "@mercatus-liber/core": "workspace:*",
     "@mercatus-liber/customization": "workspace:*",
-    "@mercatus-liber/pdp": "workspace:*"
+    "@mercatus-liber/pdp": "workspace:*",
+    "@mercatus-liber/shipping": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"

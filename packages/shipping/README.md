@@ -71,3 +71,11 @@ A hook that throws does not fail the call: the label is already bought (or voide
 Implement `ShippingAdapter`. `packages/adapter-shippo` is a complete example.
 
 See [docs/subsystems/23-shipping.md](../../docs/subsystems/23-shipping.md).
+
+## Delivery tracking
+
+`src/delivery/` is the carrier-agnostic tracking stream: normalized steps per shipment, proof of
+delivery, hand-offs, a store (memory here, Postgres in adapter-postgres), the
+`shipping.delivery.updated` event, polling, shopper notices, owner alerts and the fulfillment
+tie-in. See `docs/subsystems/29-delivery-tracking.md`. `@mercatus-liber/shipping/display` has the
+display helpers with no Node imports, for React code.

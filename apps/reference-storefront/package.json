@@ -36,6 +36,7 @@
     "@mercatus-liber/adapter-simplyprint": "workspace:*",
     "@mercatus-liber/adapter-slant3d": "workspace:*",
     "@mercatus-liber/adapter-sqlite": "workspace:*",
+    "@mercatus-liber/adapter-ups": "workspace:*",
     "@mercatus-liber/adapter-x3d": "workspace:*",
     "@mercatus-liber/admin-auth": "workspace:*",
     "@mercatus-liber/admin-ui": "workspace:*",

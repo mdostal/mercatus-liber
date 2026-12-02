@@ -252,6 +252,7 @@ export async function createPostgresAdapter(pool: Pool): Promise<CatalogPersiste
 export { createPostgresProviderCatalogMappingRepository } from "./provider-catalog-mappings.js";
 export { createPostgresProviderOrderLinkRepository } from "./provider-order-links.js";
 export { createPostgresManualFulfillmentRecordStore } from "./manual-fulfillment-records.js";
+export { createPostgresDeliveryTrackingStore } from "./delivery-tracking.js";
 export { createPostgresSavedArtVersionRepository } from "./print-art-versions.js";
 export { createPostgresMediaStore } from "./media-store.js";
 export { createPostgresStoreApiKeyRepository } from "./store-api-keys.js";

@@ -7,5 +7,5 @@
     "jsx": "react-jsx"
   },
   "include": ["src"],
-  "references": [{ "path": "../core" }, { "path": "../customization" }, { "path": "../pdp" }]
+  "references": [{ "path": "../shipping" }, { "path": "../core" }, { "path": "../customization" }, { "path": "../pdp" }]
 }

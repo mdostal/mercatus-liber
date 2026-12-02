@@ -13,6 +13,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./delivery-attention": {
+      "types": "./dist/delivery-attention.d.ts",
+      "default": "./dist/delivery-attention.js"
     }
   },
   "scripts": {
@@ -22,7 +26,8 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@mercatus-liber/print-art": "workspace:*"
+    "@mercatus-liber/print-art": "workspace:*",
+    "@mercatus-liber/shipping": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"

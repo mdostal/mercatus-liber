@@ -1,0 +1,33 @@
+{
+  "name": "@mercatus-liber/adapter-ups",
+  "version": "0.1.0",
+  "description": "UPS Track API (developer.ups.com, OAuth client credentials) as a delivery tracking source for @mercatus-liber/shipping: polls GET /api/track/v1/details/{inquiryNumber} for UPS, UPS Ground Saver and UPS Mail Innovations parcels and maps the activity history, the drop-off location, the delivery photo, the signature, and the USPS hand-off number. Raw fetch, no SDK.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@mercatus-liber/shipping": "workspace:*"
+  },
+  "devDependencies": {
+    "@mercatus-liber/core": "workspace:*",
+    "@types/node": "^22.7.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

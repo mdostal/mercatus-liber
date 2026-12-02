@@ -10,3 +10,4 @@ export { PdpSpecSheet } from "./templates/pdp-spec-sheet.js";
 export { VariantPicker } from "./templates/variant-picker.js";
 export { DatasheetFontLinks, DS_FONT_DISPLAY, DS_FONT_MONO, DS_ATOMS_CSS } from "./templates/datasheet-styles.js";
 export { Countdown, SaleWindow, formatRemaining, formatWhen, type CountdownProps, type SaleWindowProps } from "./countdown.js";
+export { DeliveryTimeline, deliveryStatusLabel, type DeliveryTimelineEntry, type DeliveryTimelineProps } from "./delivery-timeline.js";
