@@ -67,3 +67,27 @@ Three things in Shippo's real behaviour differed from its reference pages. All t
 - **A test token cannot track real carriers.** `GET /tracks/usps/...` answers HTTP 400 (`usps is not a valid test tracking carrier. Please use 'shippo'`). `getTrackingStatus` reports `unknown` for a refusal like that instead of throwing.
 
 Also seen: a carrier that is not activated in the Shippo account still returns rates, and fails only at purchase (`The UPS account is not yet registered`). `buyLabel` reports that as `purchased: false` with Shippo's message. A tracking record does carry a `transaction` field, which is what `shippoTrackingUpdateFrom` keys on; whether a real carrier's `track_updated` webhook fills it for an API-bought label is still unconfirmed.
+
+## Delivery tracking source
+
+`createShippoTrackingSource({ apiToken })` is a `DeliveryTrackingSource` for
+`@mercatus-liber/shipping`'s delivery tracking (`docs/subsystems/29-delivery-tracking.md`):
+
+- `register` calls `POST /tracks/` (any number, not only Shippo labels) so Shippo sends
+  `track_updated` webhooks for it; `fetch` calls `GET /tracks/{carrier}/{number}`.
+- `shippoTrackingReportFromWebhook(rawBody)` maps a `track_updated` body to a `TrackingReport` for
+  `tracking.ingest`. `tracking_history` plus `tracking_status`; substatus codes give
+  `out_for_delivery`, `delivery_attempted` (also `notice_left`), `available_for_pickup`
+  (`pickup_available`), `returned` (`return_to_sender`) and `exception`.
+- Carriers: `usps`, `ups`, `ups_ground_saver` (as `ups`), `fedex`, `dhl_ecommerce`, `dhl_express`.
+  **Not UPS Mail Innovations**: it is not in Shippo's tracking carrier list.
+- **No proof of delivery.** Shippo's `Track` object has no photo, signature or drop-off field
+  (OpenAPI spec read 2026-12-02).
+- **Cost:** tracking labels bought on Shippo is included; any other number is billed per tracking
+  number (2 cents a track on the API pricing page, 2026-12-02).
+- **Authenticating the webhook:** `verifyShippoWebhookToken(query.token, secret)` for a secret
+  `?token=` on the webhook URL (works today), or `verifyShippoWebhookSignature({ rawBody, header,
+  secret })` once Shippo has turned on HMAC for the account (asked for by email; Shippo says it can
+  take up to 10 business days). The header value is `t=<seconds>,v1=<hex HMAC-SHA256 of
+  "<t>.<body>">`; the header name `Shippo-Auth-Signature` is read from Shippo's sample script.
+- Not run against Shippo's live tracking endpoints.

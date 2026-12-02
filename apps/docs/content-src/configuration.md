@@ -127,6 +127,13 @@ keys to get real behavior instead of a local stand-in.
   `NEXT_PUBLIC_DOCS_URL`'s decorative placeholder, canonical tags need to actually resolve in
   local dev too, so unset falls back to `http://localhost:3000` rather than a placeholder.
 
+**Delivery tracking** (subsystem 29, `docs/subsystems/29-delivery-tracking.md`):
+- `SHIPPO_API_TOKEN` — also makes Shippo a tracking source (USPS, UPS, FedEx, DHL). Numbers for
+  labels not bought on Shippo are billed per tracking number by Shippo.
+- `UPS_CLIENT_ID`, `UPS_CLIENT_SECRET` — a UPS developer app with the Tracking API. Makes UPS the
+  tracking source for UPS parcels (including Mail Innovations), with drop-off location and
+  delivery photo when UPS has them. Without either, shipments are stored but not tracked.
+
 ## Agent access
 
 Every store is agent-ready by default ([Agent-ready stores](/agent-ready-stores)).

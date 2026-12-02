@@ -37,6 +37,7 @@ import {
   createPostgresStoreApiKeyRepository,
   createPostgresWebhookSubscriptionStore,
   createPostgresWebhookDeliveryLogStore,
+  createPostgresDeliveryTrackingStore,
 } from "@mercatus-liber/adapter-postgres";
 import { createPaypalPaymentAdapter } from "@mercatus-liber/adapter-paypal";
 import { createPrintfulCatalogClient, createPrintfulFulfillmentAdapter, PRINTFUL_PROVIDER, type PrintfulCatalogClient, printfulCatalogTargetsFrom, printfulOrderStatusUpdateFrom } from "@mercatus-liber/adapter-printful";
@@ -59,7 +60,7 @@ import { dapiSignatureFrom, FULFILLMENT_PROVIDER_EVENT, printfulSignatureFrom, s
 import { createQuickBooksAccountingSyncAdapter, QUICKBOOKS_PROVIDER } from "@mercatus-liber/adapter-quickbooks";
 import { createSanityAdapter } from "@mercatus-liber/adapter-sanity";
 import { createCloudinaryFetchAdapter } from "@mercatus-liber/adapter-cloudinary";
-import { createShippoShippingAdapter } from "@mercatus-liber/adapter-shippo";
+import { createShippoShippingAdapter, createShippoTrackingSource } from "@mercatus-liber/adapter-shippo";
 import { createShipStationShippingAdapter } from "@mercatus-liber/adapter-shipstation";
 import {
   createSqliteAdapterFromDb,
@@ -191,7 +192,18 @@ import {
   createServiceAreaService,
   type ServiceAreaService,
 } from "@mercatus-liber/service-areas";
-import { createManualShippingAdapter, createOrderLabelService, type OrderLabelService, type ShippingAdapter } from "@mercatus-liber/shipping";
+import {
+  createDeliveryTrackingService,
+  createInMemoryDeliveryTrackingStore,
+  createManualShippingAdapter,
+  createOrderLabelService,
+  registerShipmentsFromFulfillment,
+  type DeliveryTrackingService,
+  type DeliveryTrackingSource,
+  type OrderLabelService,
+  type ShippingAdapter,
+} from "@mercatus-liber/shipping";
+import { createUpsTrackingSource } from "@mercatus-liber/adapter-ups";
 import { shipFromAddressFromEnv, voidableLabelIds } from "./shipping-labels";
 import { createInMemoryMediaStore, createPassthroughImageAdapter, type ImageAdapter, type MediaStore } from "@mercatus-liber/media";
 import { createThemingService, type ThemingService } from "@mercatus-liber/theming";
@@ -337,6 +349,15 @@ export interface Services {
    * directly from this map.
    */
   shipping: Record<string, ShippingAdapter>;
+  /**
+   * Delivery tracking (docs/subsystems/29-delivery-tracking.md): every tracking
+   * number fulfillment announces is registered here. Sources: UPS's Track API
+   * when `UPS_CLIENT_ID` + `UPS_CLIENT_SECRET` are set (UPS parcels, with
+   * proof of delivery), then Shippo when `SHIPPO_API_TOKEN` is set. With
+   * neither, shipments are stored but not tracked. Nothing here sends email;
+   * a store adds `registerDeliveryNotifications`.
+   */
+  deliveryTracking: DeliveryTrackingService;
   /** image-cdn epic -- resolves a product's raw image `url` into a real deliverable URL, see @mercatus-liber/media's own doc comment. */
   media: ImageAdapter;
   /**
@@ -1348,6 +1369,19 @@ async function buildServices(demoSlug: DemoSlug): Promise<Services> {
       : {}),
   };
 
+  // Delivery tracking: UPS first for UPS parcels (it has proof of delivery and tracks Mail Innovations), Shippo for the rest.
+  const trackingSources: DeliveryTrackingSource[] = [
+    ...(process.env.UPS_CLIENT_ID && process.env.UPS_CLIENT_SECRET ? [createUpsTrackingSource({ clientId: process.env.UPS_CLIENT_ID, clientSecret: process.env.UPS_CLIENT_SECRET })] : []),
+    ...(process.env.SHIPPO_API_TOKEN ? [createShippoTrackingSource({ apiToken: process.env.SHIPPO_API_TOKEN })] : []),
+  ];
+  const deliveryTracking = createDeliveryTrackingService({
+    store: pgPool ? createPostgresDeliveryTrackingStore(pgPool) : createInMemoryDeliveryTrackingStore(),
+    events,
+    sources: trackingSources,
+    onSourceError: (error, { source, trackingNumber, action }) => console.error(`[tracking] ${source} ${action} failed for ${trackingNumber}`, error),
+  });
+  registerShipmentsFromFulfillment({ events, tracking: deliveryTracking });
+
   // Buying labels from the order admin (lib/shipping-labels.ts): on when a provider that
   // sells labels is registered and the store's ship-from address is set.
   const labelProvider = shipping.shippo ? "shippo" : shipping.shipstation ? "shipstation" : null;
@@ -1475,6 +1509,7 @@ async function buildServices(demoSlug: DemoSlug): Promise<Services> {
       ? createPrintfulCatalogClient({ apiToken: process.env.PRINTFUL_API_TOKEN, ...(process.env.PRINTFUL_STORE_ID ? { storeId: process.env.PRINTFUL_STORE_ID } : {}) })
       : null,
     shipping,
+    deliveryTracking,
     media,
     confirmSandboxPayment: sandboxPayments ? sandboxPayments.confirmSandboxPayment.bind(sandboxPayments) : null,
     durableCarts: cartRepository !== null || !process.env.VERCEL,

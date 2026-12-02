@@ -1,0 +1,33 @@
+name: delivery-tracking
+title: "Delivery tracking: carrier-agnostic tracking stream, Shippo and UPS sources, notices, timeline, attention list"
+target_codebase: /Users/mdostal/Documents/work/personal/mercatus-liber
+methodology: tdd
+version_bump: minor
+sidecar_retention: transient
+status: in-review
+
+git_flow:
+  base_branch: master
+  branch_strategy: per-epic
+
+stories:
+  - id: dt-01-stream-and-store
+    title: "Normalized steps, shipments, dedupe/order/publish, polling, attention list; in-memory + Postgres stores on one contract"
+    complexity: high
+    depends_on: []
+  - id: dt-02-sources
+    title: "Shippo tracking source (register, poll, webhook mapping, token/HMAC checks) and adapter-ups (Track API with POD + USPS hand-off)"
+    complexity: medium
+    depends_on: [dt-01-stream-and-store]
+  - id: dt-03-notices-and-tie-in
+    title: "Shopper notices (out for delivery, delivered with proof, problem), owner alerts, send-once log; fulfillment.order.status_changed tie-in"
+    complexity: medium
+    depends_on: [dt-01-stream-and-store]
+  - id: dt-04-components-and-wiring
+    title: "DeliveryTimeline (storefront-ui), DeliveryAttentionList (admin-ui), reference-storefront wiring, docs"
+    complexity: medium
+    depends_on: [dt-02-sources, dt-03-notices-and-tie-in]
+  - id: dt-05-shop-integration
+    title: "(Shop repo) re-vendor, webhook route, poll cron, emails, order-page timeline, admin deliveries page, behind config"
+    complexity: medium
+    depends_on: [dt-04-components-and-wiring]

@@ -16,3 +16,5 @@ export { artFitWarning, PlacementArtEditor, PlacementPreview } from "./placement
 export type { PlacementArtEditorProps, PlacementArtResult, PlacementPreviewProps, PlacementTemplate } from "./placement-preview.js";
 export { MockupGallery } from "./mockup-gallery.js";
 export type { MockupGalleryProps, MockupImage, MockupPollResult, MockupRequestResult, MockupSaveResult } from "./mockup-gallery.js";
+export { DeliveryAttentionList } from "./delivery-attention.js";
+export type { DeliveryAttentionListProps } from "./delivery-attention.js";

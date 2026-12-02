@@ -218,6 +218,9 @@ export interface ShippoTrackingStatus {
   status_details?: string | null;
   status_date?: string | null;
   location?: ShippoTrackingLocation | null;
+  /** `{ code, text, action_required }` per Shippo's OpenAPI `TrackingStatusSubstatus` (spec read 2026-12-02). */
+  substatus?: { code?: string | null; text?: string | null; action_required?: boolean | null } | null;
+  object_id?: string | null;
 }
 
 export interface ShippoTrackingResponse {
@@ -226,6 +229,15 @@ export interface ShippoTrackingResponse {
   eta?: string | null;
   tracking_status: ShippoTrackingStatus | null;
   tracking_history: ShippoTrackingStatus[];
+  metadata?: string | null;
+  transaction?: string | null;
+}
+
+/** `POST /tracks/` body (Shippo OpenAPI `TracksRequest`: `carrier`, `tracking_number` required, `metadata` up to 100 chars). */
+export interface ShippoCreateTrackRequest {
+  carrier: string;
+  tracking_number: string;
+  metadata?: string;
 }
 
 /** `POST /refunds` request (docs.goshippo.com/api-reference/refunds/create-a-refund, checked 2026-11-15). */

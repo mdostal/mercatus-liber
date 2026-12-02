@@ -7,5 +7,5 @@
     "jsx": "react-jsx"
   },
   "include": ["src"],
-  "references": [{ "path": "../print-art" }]
+  "references": [{ "path": "../shipping" }, { "path": "../print-art" }]
 }

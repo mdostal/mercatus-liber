@@ -1216,3 +1216,24 @@ published to npm.
 ### Security
 
 - Next.js 16.4.5, MCP SDK 1.32.2 and vitest 5.1.0, with transitive dependency floors raised (#57).
+
+## [Unreleased]
+
+### Added
+
+- **Delivery tracking** (subsystem 29, `docs/subsystems/29-delivery-tracking.md`; planned as a
+  minor bump):
+  - `@mercatus-liber/shipping`: normalized tracking steps per shipment (label created, in transit,
+    out for delivery, ready for pickup, attempted, exception, delivered, returned) with location,
+    proof of delivery (photo, signature, drop-off location) and carrier hand-off; deduped,
+    ordered, persisted and published as `shipping.delivery.updated`. Polling fallback, an
+    attention list for the owner, shopper notices and owner alerts sent once each, and
+    `registerShipmentsFromFulfillment` so every tracking number fulfillment announces is tracked.
+  - `@mercatus-liber/adapter-shippo`: `createShippoTrackingSource` (`POST /tracks/`, polling,
+    `track_updated` webhook mapping, URL-token and HMAC checks).
+  - `@mercatus-liber/adapter-ups` (new): UPS Track API source with the drop-off location,
+    delivery photo, signature and USPS hand-off number; covers UPS Mail Innovations.
+  - `@mercatus-liber/adapter-postgres`: `createPostgresDeliveryTrackingStore`.
+  - `DeliveryTimeline` (storefront-ui) and `DeliveryAttentionList` (admin-ui), each on its own
+    subpath export.
+  - Reference storefront: `deliveryTracking` on Services, Shippo and UPS sources by env var.
