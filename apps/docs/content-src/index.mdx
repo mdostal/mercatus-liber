@@ -1,0 +1,85 @@
+---
+title: Mercatus Liber Documentation
+---
+
+import { Cards, Tabs } from 'nextra/components'
+import { Hero, FeatureGrid, Layers } from '../components/home'
+
+<Hero />
+
+## Start here
+
+<Cards num={3}>
+  <Cards.Card title="Getting started" href="/getting-started" />
+  <Cards.Card title="What's new" href="/whats-new" />
+  <Cards.Card title="Agent-ready stores" href="/agent-ready-stores" />
+  <Cards.Card title="Architecture" href="/architecture" />
+  <Cards.Card title="Configuration" href="/configuration" />
+  <Cards.Card title="Integrations" href="/integrations" />
+  <Cards.Card title="Sample stores" href="/sample-stores" />
+  <Cards.Card title="Subsystem reference" href="/subsystems/00-core-schema" />
+  <Cards.Card title="Packages" href="/packages" />
+</Cards>
+
+## What you get
+
+<FeatureGrid
+  items={[
+    { title: 'Commerce core', body: 'Catalog with multi-axis variants, search, product pages, cart, checkout, orders, accounts and inventory.', href: '/deep-dive/commerce-core' },
+    { title: 'Marketing apart from sales', body: 'A marketing catalog kept separate from the sales catalog, a per-page CMS and 10 theme bundles.', href: '/deep-dive/cms-and-marketing' },
+    { title: 'Selling tools', body: 'Promotions, bundles, recommendations, advertising, reviews and made-to-order customization.', href: '/deep-dive/promotions-and-merchandising' },
+    { title: 'Operations', body: 'Role-based admin, fulfillment, shipping and tracking, accounting sync, analytics and internal BI.', href: '/deep-dive/admin-and-access-control' },
+    { title: 'Adapters', body: 'Swap the database, CMS, payments, auth or fulfillment provider without touching the rest.', href: '/deep-dive/adapters-and-portability' },
+    { title: 'Agent-ready by default', body: 'Every store serves an MCP endpoint, llms.txt and UCP checkout. Operators get an admin MCP server.', href: '/agent-ready-stores' },
+  ]}
+/>
+
+## How it fits together
+
+One rule holds it together: **no subsystem imports another subsystem's internals.** They share core types,
+adapter interfaces and a typed event bus. [Read the architecture](/architecture).
+
+<Layers />
+
+## Quickstart
+
+Needs Node 22.13+ and pnpm 11. With nothing configured the app runs on in-memory SQLite and reseeds on restart.
+
+<Tabs items={['Run the samples', 'Start your own store', 'Connect an agent']}>
+  <Tabs.Tab>
+```bash
+git clone https://github.com/mdostal/mercatus-liber.git
+cd mercatus-liber
+pnpm install
+pnpm turbo run build --filter=@mercatus-liber/reference-storefront^...
+pnpm --filter @mercatus-liber/reference-storefront dev
+```
+Then open `http://localhost:3000/demo/print-shop`.
+  </Tabs.Tab>
+  <Tabs.Tab>
+```bash
+pnpm --filter @mercatus-liber/create-store build
+node packages/create-store/dist/cli.js my-shop --adapter sqlite --theme editorial --dir ~/my-shop
+```
+The packages are not on npm yet, so [Getting started](/getting-started) shows how to link the scaffold to this checkout.
+  </Tabs.Tab>
+  <Tabs.Tab>
+```bash
+npx @modelcontextprotocol/inspector
+# Transport: Streamable HTTP
+# URL: https://commerce.mdostal.com/demo/print-shop/mcp
+```
+The operator's admin tools run as a stdio server: `pnpm --filter @mercatus-liber/reference-storefront mcp`. See [Agent-ready stores](/agent-ready-stores).
+  </Tabs.Tab>
+</Tabs>
+
+## More
+
+- [Subsystem reference](/subsystems/00-core-schema): one doc per subsystem, from `00-core-schema` onward.
+- [Planning corpus](/planning-index): the design discussion behind every epic, with rejected alternatives.
+- [Project README](/readme) and [Vision](/vision): status, license and roadmap.
+- [Wiki](https://github.com/mdostal/mercatus-liber/wiki): FAQ, troubleshooting and the decisions log.
+
+## Status
+
+Mercatus Liber is pre-1.0 and not yet on npm. The packages run in production on the demo stores and on one real store, so expect breaking changes between versions. See [What's new](/whats-new) and the [releases](https://github.com/mdostal/mercatus-liber/releases).

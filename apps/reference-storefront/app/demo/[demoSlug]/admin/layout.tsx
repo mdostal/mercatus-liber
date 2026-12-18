@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { UserButton } from "@clerk/nextjs";
 import { isDemoSlug } from "../../../../lib/demos";
 import { getServicesForDemo } from "../../../../lib/services";
+import { AdminNav } from "./AdminNav";
+import { ADMIN_CSS } from "./admin-styles";
 
 /**
  * Same signal lib/services.ts uses to choose the real Clerk adminAuth
@@ -49,57 +51,43 @@ export default async function AdminLayout({
     // Redirecting to sign-in would loop; say so instead.
     if (clerkConfigured) {
       return (
-        <main style={{ maxWidth: 480, margin: "80px auto", padding: 24 }}>
-          <h1 style={{ fontSize: 20 }}>No admin access</h1>
-          <p>You&rsquo;re signed in, but this account hasn&rsquo;t been given an admin role for this store. Ask the store owner to grant one.</p>
-          <UserButton />
-        </main>
+        <div className="mla" style={{ display: "block", padding: 16 }}>
+          <style>{ADMIN_CSS}</style>
+          <main className="mla-error">
+            <h1>No admin access</h1>
+            <p>
+              You&rsquo;re signed in, but this account hasn&rsquo;t been given an admin role for this store. Ask the
+              store owner to grant one.
+            </p>
+            <UserButton />
+          </main>
+        </div>
       );
     }
     redirect(`/sign-in?redirect_url=${encodeURIComponent(`/demo/${demoSlug}/admin`)}`);
   }
 
   return (
-    <div>
-      {/*
-        a11y-audit: this used to be a second <header>, rendering as a
-        sibling of the outer demo layout's own NavChrome (which itself
-        renders a <header>, e.g. nav-top-bar.tsx's "ed-nav" for editorial/8
-        other bundles) -- neither was nested inside main/article/aside/
-        section, so both got the HTML spec's implicit ARIA "banner" role.
-        Confirmed live via axe-core on /admin/catalog: "Document has more
-        than one banner landmark" -- a rule that requires AT MOST ONE
-        banner landmark per page, full stop (unlike landmark-unique, a
-        distinguishing aria-label does NOT satisfy this one; tried that
-        first, axe still flagged it). This small "signed in as X" bar was
-        never really the page's primary banner anyway. A bare <div> dropped
-        the implicit role but then axe's "region" rule flagged it as page
-        content outside any landmark (this bar sits outside every admin
-        page's own <main>) -- <section aria-label="..."> is the fix that
-        satisfies both: it's a real, named "region" landmark (not "banner"),
-        so it's contained AND doesn't reintroduce the duplicate-banner issue.
-      */}
-      <section
-        aria-label="Admin session"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          marginBottom: 16,
-          padding: "8px 12px",
-          border: "1px solid #ccc",
-          borderRadius: 4,
-          background: "#f7f7f7",
-          color: "#333",
-        }}
-      >
-        <span>
-          Signed in as <strong>{session.email}</strong> ({session.role})
-        </span>
-        {clerkConfigured ? <UserButton /> : null}
-      </section>
-      {children}
+    <div className="mla">
+      <style>{ADMIN_CSS}</style>
+      <aside className="mla-side">
+        <AdminNav demoSlug={demoSlug} />
+      </aside>
+      <div className="mla-main">
+        {/*
+          a11y-audit: a named region, not a <header>: the demo layout already renders the page's
+          one banner landmark, and axe flags a second one ("Document has more than one banner
+          landmark"; a distinguishing aria-label does not satisfy that rule).
+        */}
+        <section aria-label="Admin session" className="mla-bar">
+          <span>
+            Signed in as <strong>{session.email}</strong>
+            <span className="mla-role">{session.role}</span>
+          </span>
+          {clerkConfigured ? <UserButton /> : null}
+        </section>
+        <div className="mla-content">{children}</div>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StatusBadge } from "../StatusBadge";
 import { notFound } from "next/navigation";
 import { isDemoSlug, listProductsForDemo } from "../../../../../lib/demos";
 import { getServicesForDemo } from "../../../../../lib/services";
@@ -21,26 +22,30 @@ export default async function AdminCatalogPage({ params }: { params: Promise<{ d
         <Link href={`/demo/${demoSlug}/admin`}>← Admin</Link>
       </p>
       <h1>Admin: Catalog</h1>
+      <p>
+        {products.length} {products.length === 1 ? "product" : "products"}. Open a product&rsquo;s SKU matrix to edit its
+        variants, prices and stock.
+      </p>
       <table>
+        <caption className="mla-sr">Products in this store</caption>
         <thead>
           <tr>
-            <th>ID</th>
-            <th>Title</th>
-            <th>Status</th>
-            {/* a11y-audit: an empty <th> has no text visible to screen readers --
-                confirmed live via axe-core's "empty-table-header" rule. This column
-                holds each row's "SKU matrix" link, so that's its real name. */}
-            <th>SKU matrix</th>
+            <th scope="col">Product</th>
+            <th scope="col">Status</th>
+            <th scope="col">ID</th>
           </tr>
         </thead>
         <tbody>
           {products.map((product) => (
             <tr key={product.id}>
-              <td>{product.id}</td>
-              <td>{product.title}</td>
-              <td>{product.status}</td>
               <td>
-                <Link href={`/demo/${demoSlug}/admin/products/${product.id}/skus`}>SKU matrix</Link>
+                <Link href={`/demo/${demoSlug}/admin/products/${product.id}/skus`}>{product.title}</Link>
+              </td>
+              <td>
+                <StatusBadge status={product.status} />
+              </td>
+              <td>
+                <code title={product.id}>{product.id.slice(0, 8)}</code>
               </td>
             </tr>
           ))}

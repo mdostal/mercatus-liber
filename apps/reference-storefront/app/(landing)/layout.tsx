@@ -56,10 +56,11 @@ export const metadata = {
  * (the theme-swatch grid, the adapter table, etc.), matching the rest of
  * this app's "CSS lives next to the markup it styles" convention.
  */
-const DOCS_URL_PLACEHOLDER = "https://docs.example.com/PLACEHOLDER-set-NEXT_PUBLIC_DOCS_URL";
+const DEFAULT_DOCS_URL = "https://mercatus-liber-docs.vercel.app";
+const REPO_URL = "https://github.com/mdostal/mercatus-liber";
 
 export default function LandingRootLayout({ children }: { children: ReactNode }) {
-  const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL ?? DOCS_URL_PLACEHOLDER;
+  const docsUrl = process.env.NEXT_PUBLIC_DOCS_URL ?? DEFAULT_DOCS_URL;
 
   return (
     <html lang="en">
@@ -70,6 +71,8 @@ export default function LandingRootLayout({ children }: { children: ReactNode })
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
         />
+        <link rel="icon" href="/logo-mark.svg" type="image/svg+xml" />
+        <meta name="theme-color" content="#f3f3f1" />
         <style>{LANDING_CSS}</style>
       </head>
       <body className="ml-body">
@@ -79,13 +82,15 @@ export default function LandingRootLayout({ children }: { children: ReactNode })
         <header className="ml-header">
           <div className="ml-shell ml-header-inner">
             <a href="/" className="ml-wordmark">
+              <img src="/logo-mark.svg" alt="" width={32} height={23} />
               mercatus liber
             </a>
             <nav className="ml-nav" aria-label="Primary">
               <a href="/themes">Themes</a>
               <a href="/architecture">Architecture</a>
               <a href={docsUrl}>Docs</a>
-              <a href={`${docsUrl}/vision`}>Vision &amp; Roadmap</a>
+              <a href={`${docsUrl}/whats-new`}>What&rsquo;s new</a>
+              <a href={REPO_URL} className="ml-nav-cta">GitHub</a>
             </nav>
           </div>
         </header>
@@ -107,6 +112,16 @@ export default function LandingRootLayout({ children }: { children: ReactNode })
               <a href="/architecture">Architecture &amp; adapters</a>
               <a href={docsUrl}>Documentation</a>
               <a href={`${docsUrl}/vision`}>Vision &amp; roadmap</a>
+              <a href={`${docsUrl}/getting-started`}>Getting started</a>
+            </div>
+
+            <div className="ml-footer-col">
+              <h3>Project</h3>
+              <a href={REPO_URL}>GitHub</a>
+              <a href={`${REPO_URL}/releases`}>Releases</a>
+              <a href={`${REPO_URL}/wiki`}>Wiki</a>
+              <a href={`${REPO_URL}/issues`}>Issues</a>
+              <a href="https://tools.mdostal.com">tools.mdostal.com</a>
             </div>
 
             <div className="ml-footer-col">
@@ -119,7 +134,7 @@ export default function LandingRootLayout({ children }: { children: ReactNode })
             </div>
           </div>
           <div className="ml-shell ml-footer-legal">
-            <span>MIT licensed. Pre-alpha, under active development.</span>
+            <span>MIT licensed. Pre-1.0 and under active development: expect breaking changes between versions.</span>
           </div>
         </footer>
       </body>
@@ -204,14 +219,19 @@ const LANDING_CSS = `
   /* brand-guide.html "Compact / nav & footer chrome" lockup: all-lowercase,
      set entirely in the mono accent face, single ink color -- the treatment
      the guide itself names for exactly this context. */
-  .ml-wordmark { display: inline-flex; align-items: center; font-family: var(--ml-font-mono); font-weight: 500; font-size: 1.05rem; letter-spacing: -0.01em; text-decoration: none; color: var(--ml-ink); }
+  .ml-wordmark { display: inline-flex; align-items: center; gap: 10px; font-family: var(--ml-font-mono); font-weight: 500; font-size: 1.05rem; letter-spacing: -0.01em; text-decoration: none; color: var(--ml-ink); }
   .ml-nav { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
   .ml-nav a { font-size: 0.92rem; font-weight: 500; text-decoration: none; color: var(--ml-ink-soft); transition: color 120ms ease; }
   .ml-nav a:hover { color: var(--ml-primary); }
+  .ml-nav a.ml-nav-cta { color: #fff; background: var(--ml-primary); padding: 7px 14px; border-radius: var(--ml-radius-sm); font-weight: 600; transition: transform 120ms ease, filter 120ms ease; }
+  .ml-nav a.ml-nav-cta:hover { color: #fff; filter: brightness(1.12); }
+  .ml-nav a.ml-nav-cta:active { transform: scale(.97); }
+  html { scroll-padding-top: 76px; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
   /* Footer */
   .ml-footer { margin-top: 96px; border-top: 1px solid var(--ml-border); background: var(--ml-bg-alt); }
-  .ml-footer-inner { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 40px; padding: 56px 28px 32px; }
+  .ml-footer-inner { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 40px; padding: 56px 28px 32px; }
   .ml-footer-brand p { max-width: 30ch; margin-top: 10px; font-size: 0.9rem; }
   .ml-wordmark-footer { margin-bottom: 4px; }
   .ml-footer-col h3 { font-family: var(--ml-font-body); font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ml-ink-faint); margin-bottom: 14px; }
@@ -257,10 +277,15 @@ const LANDING_CSS = `
 
   @media (max-width: 860px) {
     .ml-footer-inner { grid-template-columns: 1fr 1fr; }
+    .ml-header-inner { flex-wrap: wrap; gap: 10px 20px; padding: 12px 28px; }
     .ml-grid-3 { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 620px) {
-    .ml-nav { gap: 16px; }
+    .ml-nav { gap: 6px 18px; }
+    .ml-nav a { padding: 8px 0; }
+    .ml-nav a.ml-nav-cta { padding: 8px 14px; }
+    .ml-shell { padding: 0 20px; }
+    .ml-header-inner { padding: 10px 20px; }
     .ml-footer-inner { grid-template-columns: 1fr; }
     .ml-grid-3, .ml-grid-2 { grid-template-columns: 1fr; }
     .ml-section { padding: 48px 0; }

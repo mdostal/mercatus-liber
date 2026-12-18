@@ -1,5 +1,6 @@
 import type { CatalogService } from "@mercatus-liber/catalog";
 import Link from "next/link";
+import { StatusBadge } from "../StatusBadge";
 import { notFound } from "next/navigation";
 import { isDemoSlug } from "../../../../../lib/demos";
 import { publishReviewAction, rejectReviewAction } from "../../../../../lib/actions";
@@ -70,7 +71,9 @@ export default async function AdminReviewsPage({ params }: { params: Promise<{ d
               </td>
               <td>{review.authorName}</td>
               <td>{review.title}</td>
-              <td>{review.status}</td>
+              <td>
+                <StatusBadge status={review.status} />
+              </td>
               <td>
                 {/* Real bug, found via test-coverage work: "rejected" is a terminal
                     outcome (see ReviewStatus's own doc comment) -- moderateReview now

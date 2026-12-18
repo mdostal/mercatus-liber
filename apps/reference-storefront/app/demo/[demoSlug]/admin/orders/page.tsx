@@ -57,11 +57,21 @@ export default async function AdminOrdersPage({ params }: { params: Promise<{ de
       </p>
       <h1>Admin: Orders &amp; Fulfillment</h1>
 
+      {orderViews.length === 0 ? (
+        <div className="mla-empty">
+          <p style={{ margin: "0 auto 6px", fontWeight: 600, color: "var(--a-ink, #1a1a1d)" }}>No orders yet</p>
+          <p style={{ margin: "0 auto" }}>
+            Orders appear here as soon as a checkout completes, with routing and fulfillment status for each line.
+            In this sandbox, <Link href={`/demo/${demoSlug}`}>add something to the cart and check out</Link> to see one.
+          </p>
+        </div>
+      ) : null}
+
       {orderViews.map(({ order, lines, submitted }) => (
         <section key={order.id} style={{ border: "1px solid #ccc", borderRadius: 4, padding: 12, marginBottom: 16 }}>
           <h2 style={{ marginTop: 0, fontSize: "1.1em" }}>
             <Link href={`/order/${order.id}`}>{order.id}</Link>{" "}
-            <span style={{ fontWeight: "normal", color: "#666" }}>
+            <span style={{ fontWeight: "normal", color: "var(--a-soft, #4a4a50)" }}>
               ({order.status}, {order.customerId ?? "guest"})
             </span>
           </h2>

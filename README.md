@@ -18,7 +18,11 @@ agent can do through the same interfaces over MCP.
 [Live demo](https://commerce.mdostal.com) · [Docs](https://mercatus-liber-docs.vercel.app) ·
 [What's new](https://mercatus-liber-docs.vercel.app/whats-new) ·
 [Wiki](https://github.com/mdostal/mercatus-liber/wiki) · [Vision and roadmap](VISION.md) ·
-[Contributing](CONTRIBUTING.md)
+[Contributing](CONTRIBUTING.md) · [More tools at tools.mdostal.com](https://tools.mdostal.com)
+
+![The Mercatus Liber admin dashboard: a sidebar of sections, store counters and cards for catalog, orders, promotions and settings](docs/assets/screenshot-admin.png)
+
+<sub>The framework's admin, running on a sample store's fictional data. Everything in it is also available to AI agents over MCP.</sub>
 
 > **Status: pre-1.0, not yet on npm.** The packages run in production on the demo stores below
 > and on a real store ([shop.mdostal.com](https://shop.mdostal.com)). You consume them from this

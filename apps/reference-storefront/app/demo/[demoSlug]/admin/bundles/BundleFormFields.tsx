@@ -42,7 +42,7 @@ export function BundleFormFields({ bundle }: { bundle?: Bundle }) {
         </label>
       </p>
       <h2>Tiers</h2>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Fill in as many of the {TIER_SLOTS} tier slots below as this bundle needs (at least one). Leave a
         slot&apos;s label and SKU ids both blank to omit it. Enter SKU ids comma- or newline-separated.
       </p>

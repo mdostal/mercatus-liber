@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StatusBadge } from "../StatusBadge";
 import { notFound } from "next/navigation";
 import { isDemoSlug } from "../../../../../lib/demos";
 import { publishCmsPageAction } from "../../../../../lib/actions";
@@ -44,7 +45,9 @@ export default async function AdminCmsPage({ params }: { params: Promise<{ demoS
               <td>{page.id}</td>
               <td>{page.title}</td>
               <td>{page.pageType}</td>
-              <td>{page.status}</td>
+              <td>
+                <StatusBadge status={page.status} />
+              </td>
               <td>
                 <Link href={`/demo/${demoSlug}/admin/cms/${page.id}`}>Edit</Link>
               </td>

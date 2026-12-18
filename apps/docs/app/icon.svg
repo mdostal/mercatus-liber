@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 8 224 160" role="img" aria-label="Mercatus Liber: a market stall">
+  <title>Mercatus Liber</title>
+  <g fill="none" stroke="#96620b" stroke-width="5.6" stroke-linejoin="miter" stroke-miterlimit="8">
+    <!-- canopy: concave roof from apex to both eaves -->
+    <path d="M37 54 Q86 46 119.5 16 Q153 46 202 54"/>
+    <!-- awning: the V under the roof, and the two ridge lines meeting it -->
+    <path d="M37 56 L119.5 93 L202 56"/>
+    <path d="M119.5 16 L88 75"/>
+    <path d="M119.5 16 L151 75"/>
+    <!-- legs: outer posts and the crossed braces -->
+    <path d="M37 54 L15 161 H26"/>
+    <path d="M202 54 L224 161 H213"/>
+    <path d="M39 59 L74 161"/>
+    <path d="M69 72 L22 161"/>
+    <path d="M200 59 L165 161"/>
+    <path d="M170 72 L217 161"/>
+  </g>
+  <!-- table and the goods on it -->
+  <rect x="52" y="132" width="135" height="7" fill="#96620b"/>
+  <g fill="#96620b">
+    <circle cx="89.5" cy="110.5" r="5.8"/>
+    <circle cx="81.5" cy="124" r="5.8"/>
+    <circle cx="97.5" cy="124" r="5.8"/>
+    <rect x="112" y="118" width="12" height="11"/>
+    <path d="M136 116 L143.5 129 H128.5 Z"/>
+    <path d="M155 116 C163 119 165 126 163 129 H147 C145 126 147 119 155 116 Z"/>
+  </g>
+</svg>

@@ -22,7 +22,7 @@ export default async function AdminStoreApiPage({ params }: { params: Promise<{ 
         <Link href={`/demo/${demoSlug}/admin`}>← Admin</Link>
       </p>
       <h1>Admin: Store API</h1>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Keys let an outside app, such as flayr, read this store&apos;s products and run its promotions. The API is at <code>{canonicalUrl(`/api/store/v1/${demoSlug}`)}</code>.
       </p>
       <CreateKeyForm demoSlug={demoSlug} scopes={[...STORE_API_SCOPES]} />

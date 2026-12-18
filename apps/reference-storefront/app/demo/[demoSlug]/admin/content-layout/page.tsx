@@ -69,7 +69,7 @@ export default async function AdminContentLayoutPage({ params }: { params: Promi
         <Link href={`/demo/${demoSlug}/admin`}>← Admin</Link>
       </p>
       <h1>Admin: Content &amp; Layout</h1>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Connects <code>@mercatus-liber/theming</code>&apos;s per-page-type <code>LayoutTemplate</code> system to{" "}
         <code>@mercatus-liber/cms</code>&apos;s Page/section content -- pick a layout template independently for
         each page type below (additive on top of, never instead of, the whole-bundle picker at{" "}
@@ -92,13 +92,13 @@ export default async function AdminContentLayoutPage({ params }: { params: Promi
               <tr key={row.pageType}>
                 <td>{row.label}</td>
                 <td>
-                  {row.liveTemplateLabel ?? <em style={{ color: "#666" }}>(no templates registered)</em>}
+                  {row.liveTemplateLabel ?? <em style={{ color: "var(--a-soft, #4a4a50)" }}>(no templates registered)</em>}
                   <br />
-                  <small style={{ color: "#666" }}>{row.liveTemplateKey}</small>
+                  <small style={{ color: "var(--a-soft, #4a4a50)" }}>{row.liveTemplateKey}</small>
                 </td>
                 <td>
                   {row.adminOverrideKey ?? (
-                    <em style={{ color: "#666" }}>not set -- following the active theme bundle / default</em>
+                    <em style={{ color: "var(--a-soft, #4a4a50)" }}>not set -- following the active theme bundle / default</em>
                   )}
                 </td>
                 <td>
@@ -116,7 +116,7 @@ export default async function AdminContentLayoutPage({ params }: { params: Promi
                       <button type="submit">Set</button>
                     </form>
                   ) : (
-                    <em style={{ color: "#666" }}>No templates registered.</em>
+                    <em style={{ color: "var(--a-soft, #4a4a50)" }}>No templates registered.</em>
                   )}
                 </td>
               </tr>

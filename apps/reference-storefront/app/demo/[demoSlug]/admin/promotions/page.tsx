@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StatusBadge } from "../StatusBadge";
 import { notFound } from "next/navigation";
 import { isDemoSlug } from "../../../../../lib/demos";
 import { deactivatePromotionAction } from "../../../../../lib/actions";
@@ -45,7 +46,9 @@ export default async function AdminPromotionsPage({ params }: { params: Promise<
               <td>{promotion.kind}</td>
               <td>{promotion.scope}</td>
               <td>{promotion.value}</td>
-              <td>{promotion.status}</td>
+              <td>
+                <StatusBadge status={promotion.status} />
+              </td>
               <td>
                 {promotion.redemptionCount}/{promotion.usageLimit ?? "∞"}
               </td>

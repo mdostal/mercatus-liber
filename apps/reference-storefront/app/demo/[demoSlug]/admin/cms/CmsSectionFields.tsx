@@ -40,7 +40,7 @@ function FieldHelp({ field }: { field: ComponentFieldSchema }) {
   return (
     <>
       <br />
-      <small style={{ color: "#666" }}>{field.helpText}</small>
+      <small style={{ color: "var(--a-soft, #4a4a50)" }}>{field.helpText}</small>
     </>
   );
 }
@@ -256,7 +256,7 @@ export function CmsSectionFields({
   return (
     <>
       <h2>Sections</h2>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Fill in as many of the {CMS_SECTION_SLOTS} section slots below as this page needs. Leave a slot&apos;s
         component type blank to omit it. Choosing a component type shows that type&apos;s real fields below it.
       </p>
@@ -309,7 +309,7 @@ export function CmsSectionFields({
                 ))}
               </div>
             ) : definition ? (
-              <p style={{ color: "#666" }}>
+              <p style={{ color: "var(--a-soft, #4a4a50)" }}>
                 <em>{definition.label} has no configurable fields.</em>
               </p>
             ) : null}

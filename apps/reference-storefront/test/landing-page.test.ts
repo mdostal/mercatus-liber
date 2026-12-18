@@ -72,16 +72,18 @@ describe("LandingPage (epic 55 brand-system landing page): real content, real de
     expect(text).toContain("Mercatus Liber");
     expect(text).toMatch(/headless/i);
     expect(text).toContain("Shopify");
-    expect(text).toContain("Medusa");
-    expect(text).toContain("Saleor");
+    expect(text).toMatch(/MIT-licensed/);
   });
 
-  it("renders the real 'why it exists' pitch: no free/OSS platform separates the marketing catalog from the sales catalog", () => {
+  it("links to the public repository and has a quickstart anchor", () => {
+    const hrefs = collectHrefs(element);
+    expect(hrefs).toContain("https://github.com/mdostal/mercatus-liber");
+    expect(hrefs).toContain("#quickstart");
+  });
+
+  it("renders the real differentiator: the marketing catalog is kept separate from the sales catalog", () => {
     expect(text).toMatch(/marketing catalog/i);
     expect(text).toMatch(/sales catalog/i);
-    expect(text).toContain("Medusa");
-    expect(text).toContain("Saleor");
-    expect(text).toContain("Vendure");
   });
 
   it("renders one real, data-driven demo card per DEMO_REGISTRY entry -- never a hardcoded/stale list", () => {
@@ -109,7 +111,7 @@ describe("LandingPage (epic 55 brand-system landing page): real content, real de
 
   it("renders the real FAQ content, matching the FAQPage JSON-LD it also emits (Google's structured-data guidance: visible content must match the JSON-LD, never hidden-only)", () => {
     expect(text).toContain("What is Mercatus Liber?");
-    expect(text).toContain("Is Mercatus Liber free?");
+    expect(text).toContain("Is it free?");
     expect(text).toContain("Can I self-host it?");
     expect(text).toMatch(/MIT-licensed/);
 
@@ -121,7 +123,7 @@ describe("LandingPage (epic 55 brand-system landing page): real content, real de
     expect(faqPayload).toBeDefined();
     const questions = (faqPayload!.mainEntity as { name: string }[]).map((q) => q.name);
     expect(questions).toContain("What is Mercatus Liber?");
-    expect(questions).toContain("Is Mercatus Liber free?");
+    expect(questions).toContain("Is it free?");
     expect(questions).toContain("Can I self-host it?");
 
     const orgPayload = jsonLdPayloads.find((payload) => Array.isArray(payload["@graph"]));

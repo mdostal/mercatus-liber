@@ -45,7 +45,7 @@ export default async function AdminResetDemoDataPage({ params }: { params: Promi
       <h1>Admin: Reset demo data</h1>
 
       <div style={{ border: "2px solid #c00", padding: "12px 16px", maxWidth: 640 }}>
-        <p style={{ fontWeight: "bold", color: "#c00" }}>
+        <p style={{ fontWeight: "bold", color: "var(--a-danger, #a13a3a)" }}>
           This permanently and irreversibly deletes this demo&apos;s own real data --
           carts, orders, customer profiles, reviews, promotions, bundles, recommendations,
           advertising campaigns, service areas, storefront views, fulfillment routing, and

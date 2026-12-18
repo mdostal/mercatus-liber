@@ -2,233 +2,279 @@ import type { Metadata } from "next";
 import { DEMO_REGISTRY, DEMO_SLUGS, STANDALONE_DEMO_URLS } from "../../lib/demos";
 import { JsonLd } from "../../lib/json-ld";
 import { canonicalUrl } from "../../lib/site-url";
+import { CopyButton } from "./CopyButton";
+import { LandingTabs } from "./LandingTabs";
 
-/**
- * seo-01: real, specific metadata for the framework landing page (overriding
- * app/(landing)/layout.tsx's own generic fallback title/description, same
- * "page wins over layout" merge behavior generate-metadata.md documents) --
- * sourced from README.md's own real opening lines 1-16 (the exact same
- * lines this page's own JSX comments below already cite), not invented copy.
- */
 export const metadata: Metadata = {
-  title: "Mercatus Liber -- Free, Open-Source Headless Commerce",
+  title: "Mercatus Liber: free, open-source headless commerce",
   description:
-    "Mercatus Liber is a free, MIT-licensed, headless commerce framework -- a legitimate open-source " +
-    "alternative to Shopify, Medusa, and Saleor, with a marketing catalog genuinely separate from the sales " +
-    "catalog, and built AI-agent-accessible from the ground up.",
+    "Mercatus Liber is a free, MIT-licensed, headless commerce framework: an open alternative to Shopify that you own " +
+    "and can run anywhere. Swap the database, CMS, payments, auth or fulfillment without touching the rest, and let AI " +
+    "agents shop your store over MCP.",
   alternates: { canonical: canonicalUrl("/") },
 };
 
-/**
- * seo-02: real Organization + WebSite JSON-LD for the framework landing
- * page (design-discussion.md §2c) -- name/description/url reuse the exact
- * same real values as `metadata` above (itself sourced from README.md's own
- * opening lines, per seo-01), rather than re-deriving or inventing separate
- * copy. Combined under one `@graph` so both schema types ship in a single
- * `<script>` tag.
- */
+const REPO = "https://github.com/mdostal/mercatus-liber";
+
 const organizationJsonLd = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      name: "Mercatus Liber",
-      description: metadata.description,
-      url: canonicalUrl("/"),
-    },
-    {
-      "@type": "WebSite",
-      name: "Mercatus Liber",
-      description: metadata.description,
-      url: canonicalUrl("/"),
-    },
+    { "@type": "Organization", name: "Mercatus Liber", description: metadata.description, url: canonicalUrl("/"), sameAs: [REPO] },
+    { "@type": "WebSite", name: "Mercatus Liber", description: metadata.description, url: canonicalUrl("/") },
   ],
 };
 
-/**
- * seo-03: FAQPage JSON-LD (design-discussion.md §2d(iii)) -- the genuinely common questions a
- * prospective adopter or AI agent researching this framework would ask, per the story spec's own
- * list ("what is it, is it free, can I self-host it, does it support X payment/CMS/auth
- * provider"). Every answer is sourced from real content already in this repo, not invented --
- * see each entry's comment for the exact source. Rendered as its own `<script>` tag (a second
- * JsonLd call, same pattern as PDP's Product + BreadcrumbList JSON-LD in
- * app/demo/[demoSlug]/products/[slug]/page.tsx) rather than folded into organizationJsonLd's
- * @graph, since FAQPage is conceptually a distinct page feature (the FAQ content actually
- * rendered below), not another facet of the Organization/WebSite entities.
- */
+const FAQ: Array<{ q: string; a: string }> = [
+  {
+    q: "What is Mercatus Liber?",
+    a:
+      "A free, MIT-licensed, headless commerce framework. It has a schema-first product and SKU catalog, a marketing " +
+      "catalog kept separate from the sales catalog, a per-page CMS, a long-lived cart, checkout and orders, " +
+      "promotions, inventory, shipping, fulfillment and analytics. Each is its own package behind a narrow interface, " +
+      "and everything a person can do in the admin, an AI agent can do over MCP.",
+  },
+  {
+    q: "Is it free?",
+    a:
+      "Yes. It is MIT-licensed. There is no per-transaction cut, no app-store tax and no required vendor. You pay " +
+      "only the providers you choose to plug in, such as your payment processor and host.",
+  },
+  {
+    q: "Can I self-host it?",
+    a:
+      "Yes, that is the point. It is not a hosted platform. Run it on Vercel, a VPS or your own machine, with SQLite " +
+      "for a zero-config start or Postgres, Convex or MongoDB when you need more.",
+  },
+  {
+    q: "Which payment, CMS and auth providers work today?",
+    a:
+      "Stripe (live in sandbox mode on the demos) and PayPal (unverified) for payments; Sanity or the built-in in-memory " +
+      "CMS; Clerk or a development password for admin sign-in. Shipping has Shippo and UPS, with ShipStation unverified. " +
+      "The README's adapter table says which adapters are live and which are only unit-tested.",
+  },
+  {
+    q: "Is it ready for production?",
+    a:
+      "It is pre-1.0 and not yet on npm. The packages run in production on the demo stores and on one real store, but " +
+      "expect breaking changes between versions. The changelog lists each release.",
+  },
+];
+
 const faqJsonLd = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
-  mainEntity: [
-    {
-      "@type": "Question",
-      // README.md lines 1-11 ("A free, MIT-licensed, headless commerce framework...").
-      name: "What is Mercatus Liber?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text:
-          "A free, MIT-licensed, headless commerce framework: a schema-first product/SKU catalog " +
-          "with pluggable database adapters, a marketing catalog genuinely separate from the sales " +
-          "catalog, a per-page CMS instead of forced whole-site theming, a long-lived cart, " +
-          "adapter-based payments (Stripe first), analytics on by default (PostHog, " +
-          "config-swappable), and a plugin system for everything else (OMS, fulfillment, " +
-          "notifications). It's built as an AI and human commerce tool from the ground up, with " +
-          "every capability exposed to a human storefront/admin UI equally exposed to AI agents " +
-          "via a documented skills/tool catalog and an MCP server.",
-      },
-    },
-    {
-      "@type": "Question",
-      // README.md "Status"/"License" lines + VISION.md opening paragraph.
-      name: "Is Mercatus Liber free?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text:
-          "Yes. It's 100% free and open-source, MIT-licensed -- \"give it away.\" There's no " +
-          "per-transaction cut, no forced app-store tax, and no vendor lock-in. Status: pre-alpha, " +
-          "under active development.",
-      },
-    },
-    {
-      "@type": "Question",
-      // VISION.md opening paragraph ("self-host or deploy anywhere, and own outright").
-      name: "Can I self-host it?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text:
-          "Yes -- that's the explicit goal. Mercatus Liber isn't a hosted SaaS platform; it's " +
-          "meant to be something a small business, an agency, or an individual developer can pick " +
-          "up, self-host or deploy anywhere, and own outright.",
-      },
-    },
-    {
-      "@type": "Question",
-      // README.md "Configuration" section: Payments/Content(CMS)/Admin-authentication subsections.
-      name: "What payment, CMS, and admin-auth providers does it support?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text:
-          "Every subsystem that could plausibly have more than one implementation is adapter-based " +
-          "with a zero-infra reference default. Payments: Stripe, via STRIPE_SECRET_KEY (checkout " +
-          "still works without it in every other regard; only real charging requires it). CMS: " +
-          "Sanity, via SANITY_PROJECT_ID, falling back to a zero-infra in-memory CMS adapter when " +
-          "unset -- no external CMS required to run locally. Admin authentication: Clerk, via " +
-          "CLERK_SECRET_KEY, falling back to a local-development-only dev-password adapter when " +
-          "unset.",
-      },
-    },
-  ],
+  mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 };
 
-/**
- * landing-visual-glow-up: real visual redesign of the framework's own
- * demo-agnostic marketing page -- keeps every real content claim from the
- * previous plain-HTML pass (demo-routing-05) byte-for-byte (still sourced
- * from README.md/ARCHITECTURE.md/VISION.md, see each block's inline
- * comment), just gives it a genuine visual identity: a dark hero panel, a
- * card-based "what it is / why it exists" section, data-driven demo cards
- * (title + description straight from lib/demos.ts's DEMO_REGISTRY, not
- * invented blurbs), a themes teaser linking to the new /themes gallery
- * (epic: landing-visual-glow-up, theme-gallery story), and the same real
- * FAQ content rendered as a native <details> accordion so it stays
- * genuinely readable without JS. Page-specific CSS only -- the shared
- * header/footer/card/button primitives live in app/(landing)/layout.tsx's
- * LANDING_CSS, per that file's own doc comment.
- */
+const CAPABILITIES: Array<{ title: string; body: string }> = [
+  { title: "Commerce core", body: "Catalog with multi-axis variants, search, product pages, a long-lived cart, checkout, orders, customer accounts and inventory." },
+  { title: "Marketing kept apart from sales", body: "A marketing catalog that never leaks into the sales catalog, a per-page CMS, 10 theme bundles and service-area pages." },
+  { title: "Made to order", body: "Personalization with an admin-defined pricing engine, products made to the buyer's measurements, and print-on-demand through Printful." },
+  { title: "Selling tools", body: "Promotions, bundles, recommendations, advertising, reviews, community goals, scheduled sales lines and abandoned-checkout recovery." },
+  { title: "Operations", body: "Role-based admin, fulfillment, shipping labels and delivery tracking, webhooks, accounting sync, analytics, internal BI and a Shopify migration tool." },
+  { title: "Agent-ready by default", body: "Every store serves a public MCP endpoint, llms.txt, an MCP server card and UCP checkout. Operators get an admin MCP server over the same interfaces." },
+];
+
+const LAYERS: Array<{ label: string; note: string; items: string[] }> = [
+  { label: "Surfaces", note: "people and agents", items: ["Storefront", "Admin", "AI agents over MCP", "Store API"] },
+  { label: "Subsystems", note: "60 packages, typed interfaces only", items: ["Catalog", "Cart", "Checkout", "CMS", "Promotions", "Inventory", "Shipping", "Fulfillment", "Analytics"] },
+  { label: "Adapters", note: "swap one, touch nothing else", items: ["Postgres", "Convex", "SQLite", "Stripe", "Sanity", "Clerk", "Shippo", "Printful", "PostHog"] },
+];
+
+const QS_RUN = `git clone ${REPO}.git
+cd mercatus-liber
+pnpm install
+pnpm turbo run build --filter=@mercatus-liber/reference-storefront^...
+pnpm --filter @mercatus-liber/reference-storefront dev`;
+
+const QS_SCAFFOLD = `# from the checkout above. The packages are not on npm yet, so the scaffold links to this checkout.
+pnpm --filter @mercatus-liber/create-store build
+node packages/create-store/dist/cli.js my-shop --adapter sqlite --theme editorial --dir ~/my-shop
+# the docs' getting-started page covers linking the packages and typechecking`;
+
+const QS_MCP = `# the shop's public MCP endpoint: try it with the inspector
+npx @modelcontextprotocol/inspector
+# Transport: Streamable HTTP
+# URL: https://commerce.mdostal.com/demo/print-shop/mcp
+
+# the operator's admin tools, as a stdio server (Claude Code picks up .mcp.json at the repo root)
+pnpm --filter @mercatus-liber/reference-storefront mcp`;
+
+function Code({ text, label }: { text: string; label: string }) {
+  return (
+    <div className="mlp-code">
+      <CopyButton text={text} label={label} />
+      <pre>
+        <code>{text}</code>
+      </pre>
+    </div>
+  );
+}
+
 export default function LandingPage() {
+  const previewTabs = [
+    {
+      id: "admin",
+      label: "Admin dashboard",
+      content: (
+        <figure className="mlp-shot">
+          <img src="/landing/admin-dashboard.png" alt="The admin dashboard: sidebar of sections, three store counters and cards for catalog, orders, promotions and settings" width={1400} height={880} loading="lazy" />
+          <figcaption>One admin for the catalog, content, orders, promotions and the adapters underneath.</figcaption>
+        </figure>
+      ),
+    },
+    {
+      id: "metrics",
+      label: "Metrics",
+      content: (
+        <figure className="mlp-shot">
+          <img src="/landing/admin-metrics.png" alt="The metrics page: revenue over time, order volume, top products, conversion funnel and promotion redemption" width={1400} height={880} loading="lazy" />
+          <figcaption>Revenue, orders, funnel and promotion redemption from an owned analytics layer.</figcaption>
+        </figure>
+      ),
+    },
+    {
+      id: "agent",
+      label: "An agent shops",
+      content: (
+        <figure className="mlp-shot mlp-shot-code">
+          <pre aria-label="Example agent session">
+            <code>{`you    "Find a coaster set I can personalize."
+agent  search_products { query: "coaster set personalize" }
+store  4 products
+agent  get_customization_options { productId: "..." }
+agent  add_to_cart { skuId: "...", quantity: 1 }
+agent  start_checkout { email: "buyer@example.com" }
+store  checkoutUrl: https://shop.example/checkout/abc123
+you    open the link, confirm the address, pay on the store's own page`}</code>
+          </pre>
+          <figcaption>An example session over the store&rsquo;s MCP endpoint. The agent never sees card details.</figcaption>
+        </figure>
+      ),
+    },
+  ];
+
+  const quickstartTabs = [
+    { id: "run", label: "Run the samples", content: <Code text={QS_RUN} label="Copy commands" /> },
+    { id: "scaffold", label: "Start your own store", content: <Code text={QS_SCAFFOLD} label="Copy commands" /> },
+    { id: "mcp", label: "Connect an agent", content: <Code text={QS_MCP} label="Copy commands" /> },
+  ];
+
   return (
     <>
       <JsonLd data={organizationJsonLd} />
       <JsonLd data={faqJsonLd} />
       <style>{PAGE_CSS}</style>
 
-      {/* Hero: README.md line 1-4 (name + tagline). */}
       <section className="mlp-hero">
         <div className="ml-shell mlp-hero-inner">
-          <span className="ml-eyebrow mlp-eyebrow-dark">Free &middot; MIT-licensed &middot; Pre-alpha</span>
-          <h1 className="mlp-hero-title">Mercatus Liber</h1>
-          <p className="mlp-hero-tagline">
-            <em>&ldquo;Free market&rdquo; (Latin).</em> A legitimate, 100% free/open-source alternative to
-            Shopify, Medusa, and Saleor &mdash; headless, AI-agent-accessible, and built to be stood up with a
-            single tool.
-          </p>
-          <div className="mlp-hero-actions">
-            <a className="ml-btn ml-btn-primary mlp-btn-light" href="#mlp-demos">
-              Browse live demos
-            </a>
-            <a className="ml-btn ml-btn-ghost mlp-btn-outline-light" href="/themes">
-              Explore the 10 themes &rarr;
-            </a>
+          <div className="mlp-hero-copy">
+            <span className="ml-eyebrow mlp-eyebrow-dark">Free &middot; MIT &middot; Pre-1.0</span>
+            <h1 className="mlp-hero-title">Commerce you own, not rent.</h1>
+            <p className="mlp-hero-tagline">
+              Mercatus Liber is a free, MIT-licensed, headless commerce framework: an open alternative to Shopify that
+              you can run anywhere. Swap the database, CMS, payments or fulfillment without touching the rest, and let
+              AI agents shop your store over MCP.
+            </p>
+            <div className="mlp-hero-actions">
+              <a className="ml-btn mlp-btn-light" href="#quickstart">
+                Quickstart
+              </a>
+              <a className="ml-btn mlp-btn-outline-light" href="#mlp-demos">
+                Browse live demos
+              </a>
+              <a className="ml-btn mlp-btn-outline-light" href={REPO}>
+                GitHub
+              </a>
+            </div>
+            <div className="mlp-hero-cmd" aria-label="Quick install">
+              <code>git clone {REPO.replace("https://", "")}.git</code>
+              <CopyButton text={`git clone ${REPO}.git`} />
+            </div>
+          </div>
+          <div className="mlp-hero-mark" aria-hidden="true">
+            <img src="/logo-mark.svg" alt="" width={260} height={186} />
           </div>
         </div>
       </section>
 
       <div className="ml-shell">
-        {/* README.md line 6-16: "what it is" + the AI-and-human pitch. */}
-        <section className="ml-section mlp-what">
+        <section className="ml-section mlp-preview" aria-labelledby="preview-h">
           <div className="ml-section-head">
-            <span className="ml-eyebrow">What it is</span>
-            <h2>A schema-first commerce framework, not another storefront template</h2>
+            <span className="ml-eyebrow">See it</span>
+            <h2 id="preview-h">One framework, three ways in</h2>
+            <p>The same interfaces serve the admin you click, the storefront shoppers use and the agents that shop for them.</p>
           </div>
-          <div className="ml-grid ml-grid-2">
-            <div className="ml-card">
-              <p>
-                A free, MIT-licensed, headless commerce framework: a schema-first product/SKU catalog with
-                pluggable database adapters, a marketing catalog genuinely separate from the sales catalog (the
-                gap no existing free/OSS commerce platform actually fills), a per-page CMS instead of forced
-                whole-site theming, a long-lived cart, adapter-based payments (Stripe first), analytics on by
-                default (PostHog, config-swappable), and a plugin system for everything else (OMS, fulfillment,
-                notifications).
-              </p>
-            </div>
-            <div className="ml-card">
-              <p>
-                Built as an <strong>AI and human commerce tool from the ground up</strong> &mdash; every
-                capability exposed to a human storefront/admin UI is equally exposed to AI agents via a
-                documented skills/tool catalog and an MCP server, calling the exact same subsystem interfaces.
-                No shadow API, no reduced agent-only surface.
-              </p>
-            </div>
-          </div>
+          <LandingTabs tabs={previewTabs} label="Product previews" />
         </section>
 
-        {/* README.md "Why" section + ARCHITECTURE.md "Why this exists" section, plus the prime-directive paragraph. */}
-        <section className="ml-section mlp-why">
+        <section className="ml-section" aria-labelledby="cap-h">
           <div className="ml-section-head">
-            <span className="ml-eyebrow">Why it exists</span>
-            <h2>None of the free/OSS options actually separate marketing from sales</h2>
+            <span className="ml-eyebrow">What you get</span>
+            <h2 id="cap-h">The parts of a store, as separate packages</h2>
+            <p>Use all of it or take one piece. Nothing assumes you adopted anything else.</p>
           </div>
-          <div className="ml-card mlp-why-card">
-            <p>
-              Evaluated against every serious free/OSS commerce option (Medusa, Saleor, Vendure, Spree/Solidus,
-              Shopware, Bagisto, Sylius) plus proprietary options (Snipcart, Swell). None fit: wrong stack, wrong
-              deploy shape, unnecessary infrastructure for a small catalog, or not actually free. None of them
-              &mdash; and no other free package found &mdash; cleanly separates a <strong>sales catalog</strong>{" "}
-              from a <strong>marketing catalog</strong> the way enterprise commerce platforms do. That
-              separation, plus a schema-first, adapter-everywhere architecture, is the actual gap this project
-              fills.
-            </p>
-            <p>
-              Every subsystem is a separate package talking through shared core types, adapter interfaces, or a
-              typed event bus &mdash; never another subsystem&rsquo;s internals. Swapping the payments adapter or
-              the database adapter is meant to never touch catalog, cart, or CMS code.{" "}
-              <a href="/architecture">See how the adapter pattern actually works &rarr;</a>
-            </p>
-          </div>
-          <p className="mlp-status-line">
-            <strong>Status:</strong> pre-alpha &mdash; under active development. <strong>License:</strong> MIT.
-            Give it away.
+          <ul className="ml-grid ml-grid-3 mlp-caps">
+            {CAPABILITIES.map((c) => (
+              <li key={c.title} className="ml-card mlp-cap">
+                <h3>{c.title}</h3>
+                <p>{c.body}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mlp-more">
+            Plus a plugin event bus, a store API for outside apps, auto-update and a scaffolder.{" "}
+            <a href="/architecture">See what runs on this deployment &rarr;</a>
           </p>
         </section>
 
-        {/* Live demos, read from lib/demos.ts's registry so this list can never
-            drift from the actual known demo slugs -- displayName/description are
-            both real fields already on DemoDefinition, not invented copy. */}
-        <section className="ml-section mlp-demos" id="mlp-demos">
+        <section className="ml-section" aria-labelledby="how-h">
+          <div className="ml-section-head">
+            <span className="ml-eyebrow">How it works</span>
+            <h2 id="how-h">One rule: no subsystem imports another&rsquo;s internals</h2>
+            <p>
+              Subsystems talk through shared core types and a typed event bus. Adapters implement a subsystem&rsquo;s
+              interface for one provider. Replacing the payments or database adapter never touches catalog, cart or CMS code.
+            </p>
+          </div>
+          <ol className="mlp-layers" aria-label="Architecture layers">
+            {LAYERS.map((layer) => (
+              <li key={layer.label} className="mlp-layer">
+                <div className="mlp-layer-label">
+                  <b>{layer.label}</b>
+                  <span>{layer.note}</span>
+                </div>
+                <ul className="mlp-chips">
+                  {layer.items.map((i) => (
+                    <li key={i}>{i}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="ml-section" id="quickstart" aria-labelledby="qs-h">
+          <div className="ml-section-head">
+            <span className="ml-eyebrow">Quickstart</span>
+            <h2 id="qs-h">Running in a minute, no accounts needed</h2>
+            <p>
+              Needs Node 22.13+ and pnpm 11. With nothing configured the app runs on in-memory SQLite and reseeds on
+              restart. Then open <code>http://localhost:3000/demo/print-shop</code>.
+            </p>
+          </div>
+          <LandingTabs tabs={quickstartTabs} label="Quickstart" />
+          <p className="mlp-more">
+            Every setting is in the{" "}
+            <a href={`${process.env.NEXT_PUBLIC_DOCS_URL ?? "https://mercatus-liber-docs.vercel.app"}/configuration`}>configuration reference</a>.
+          </p>
+        </section>
+
+        <section className="ml-section mlp-demos" id="mlp-demos" aria-labelledby="demos-h">
           <div className="ml-section-head">
             <span className="ml-eyebrow">Live demos</span>
-            <h2>Three genuinely separate storefronts, one framework</h2>
-            <p>Simultaneously live, each on its own theme, catalog, and CMS content.</p>
+            <h2 id="demos-h">Three storefronts, one framework</h2>
+            <p>Each runs on its own theme, catalog and CMS content, in sandbox payment mode, so no real charges happen.</p>
           </div>
           <div className="ml-grid ml-grid-3">
             {DEMO_SLUGS.map((slug) => {
@@ -240,18 +286,7 @@ export default function LandingPage() {
                     <p className="mlp-demo-desc">{demo.description}</p>
                     <span className="mlp-demo-cta">Visit store &rarr;</span>
                   </a>
-                  {/* ss-02 (epic 81 closeout): additive, not a replacement -- the
-                      /demo/<slug> link above (this same content, on the shared
-                      commerce.mdostal.com deployment) is unchanged. This second
-                      link points at that same store's own independently
-                      deployed, real Vercel project (design-discussion.md §2/§3),
-                      live-verified before this link was added. */}
-                  <a
-                    href={STANDALONE_DEMO_URLS[slug]}
-                    className="mlp-demo-standalone-link"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a href={STANDALONE_DEMO_URLS[slug]} className="mlp-demo-standalone-link" target="_blank" rel="noreferrer">
                     Open as its own standalone site &rarr;
                   </a>
                 </div>
@@ -260,19 +295,14 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Theme gallery teaser -- the real gallery lives at /themes (epic:
-            landing-visual-glow-up, theme-gallery story) so it can show all 10
-            bundles with a real color swatch + cross-apply control per bundle
-            without overloading this page. */}
-        <section className="ml-section mlp-themes-teaser">
+        <section className="ml-section mlp-themes-teaser" aria-label="Themes">
           <div className="ml-card mlp-themes-card">
             <div>
-              <span className="ml-eyebrow">10 real theme bundles</span>
-              <h2>One component-level theming system, ten complete visual identities</h2>
+              <span className="ml-eyebrow">10 theme bundles</span>
+              <h2>Ten visual identities from one theming system</h2>
               <p>
-                Every theme is a real set of design tokens and page templates &mdash; from a warm editorial
-                artisan-market look to a bold maximalist grid to a precision technical datasheet layout. Preview
-                any theme, then cross-apply it straight onto any of the three live demo stores.
+                Each theme is a set of design tokens and page templates, from a warm editorial look to a bold maximalist
+                grid to a precise datasheet layout. Preview one, then apply it to any demo store.
               </p>
             </div>
             <a className="ml-btn ml-btn-primary" href="/themes">
@@ -281,138 +311,124 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/*
-          seo-03: visible FAQ content matching faqJsonLd above exactly (Google's own structured-
-          data guidelines expect FAQPage JSON-LD to reflect content actually visible on the page,
-          not hidden markup) -- design-discussion.md §2d(iii)'s "genuinely common adoption
-          questions", every answer sourced from the same real README.md/VISION.md content already
-          cited elsewhere on this page. Rendered as native <details>/<summary> so it's a real,
-          readable accordion with zero JS.
-        */}
-        <section className="ml-section mlp-faq">
+        <section className="ml-section mlp-faq" aria-labelledby="faq-h">
           <div className="ml-section-head">
             <span className="ml-eyebrow">FAQ</span>
-            <h2>Frequently asked questions</h2>
+            <h2 id="faq-h">Questions people ask first</h2>
           </div>
           <div className="mlp-faq-list">
-            <details className="mlp-faq-item" open>
-              <summary>What is Mercatus Liber?</summary>
-              <p>
-                A free, MIT-licensed, headless commerce framework: a schema-first product/SKU catalog with
-                pluggable database adapters, a marketing catalog genuinely separate from the sales catalog, a
-                per-page CMS instead of forced whole-site theming, a long-lived cart, adapter-based payments
-                (Stripe first), analytics on by default (PostHog, config-swappable), and a plugin system for
-                everything else (OMS, fulfillment, notifications). It&rsquo;s built as an AI and human commerce
-                tool from the ground up, with every capability exposed to a human storefront/admin UI equally
-                exposed to AI agents via a documented skills/tool catalog and an MCP server.
-              </p>
-            </details>
-            <details className="mlp-faq-item">
-              <summary>Is Mercatus Liber free?</summary>
-              <p>
-                Yes. It&rsquo;s 100% free and open-source, MIT-licensed &mdash; &ldquo;give it away.&rdquo;
-                There&rsquo;s no per-transaction cut, no forced app-store tax, and no vendor lock-in. Status:
-                pre-alpha, under active development.
-              </p>
-            </details>
-            <details className="mlp-faq-item">
-              <summary>Can I self-host it?</summary>
-              <p>
-                Yes &mdash; that&rsquo;s the explicit goal. Mercatus Liber isn&rsquo;t a hosted SaaS platform;
-                it&rsquo;s meant to be something a small business, an agency, or an individual developer can pick
-                up, self-host or deploy anywhere, and own outright.
-              </p>
-            </details>
-            <details className="mlp-faq-item">
-              <summary>What payment, CMS, and admin-auth providers does it support?</summary>
-              <p>
-                Every subsystem that could plausibly have more than one implementation is adapter-based with a
-                zero-infra reference default. Payments: Stripe, via <code>STRIPE_SECRET_KEY</code> (checkout
-                still works without it in every other regard; only real charging requires it). CMS: Sanity, via{" "}
-                <code>SANITY_PROJECT_ID</code>, falling back to a zero-infra in-memory CMS adapter when unset
-                &mdash; no external CMS required to run locally. Admin authentication: Clerk, via{" "}
-                <code>CLERK_SECRET_KEY</code>, falling back to a local-development-only dev-password adapter when
-                unset. See the <a href="/architecture">architecture &amp; adapters page</a> for this
-                deployment&rsquo;s actual, live wiring.
-              </p>
-            </details>
+            {FAQ.map((f, i) => (
+              <details key={f.q} className="mlp-faq-item" open={i === 0}>
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
           </div>
         </section>
-
-        {/*
-          No GitHub/source repository URL is documented anywhere in the
-          existing README.md or docs/ARCHITECTURE.md (grepped both for
-          "github.com" -- zero matches; this repo isn't yet published under a
-          public source URL), so per the brief's own "if it is documented"
-          condition, no source-repo link is included here. Revisit once a real
-          public repo URL exists.
-        */}
       </div>
     </>
   );
 }
 
 const PAGE_CSS = `
-  /* bs-02-landing-page-brand: the one dark hero panel now grounds its background
-     in Carbon Ink (--ml-ink, #1A1A1D) with a Ledger Indigo (--ml-primary) glow as
-     the system's single confident accent, rather than the previous bespoke
-     navy/purple -- same "one dark section on an otherwise light, Paper-Neutral
-     page" shape as before, just built from the real brand tokens now. */
-  .mlp-hero {
-    background: radial-gradient(1200px 480px at 15% -10%, rgba(67,56,160,0.4) 0%, transparent 60%), linear-gradient(160deg, #1a1a1d 0%, #202126 100%);
-    color: #f3f3f1;
-    padding: 88px 0 76px;
-  }
-  .mlp-hero-inner { max-width: 760px; }
-  .mlp-eyebrow-dark { background: rgba(243,243,241,0.1); color: #cac5ef; }
-  .mlp-hero-title {
-    font-size: clamp(2.6rem, 6vw, 4rem);
-    letter-spacing: -0.02em;
-    color: #ffffff;
-    margin-bottom: 0.35em;
-  }
-  .mlp-hero-tagline { font-size: 1.15rem; color: #c9c8c5; max-width: 58ch; margin-bottom: 2em; }
-  .mlp-hero-tagline em { color: #fff; font-style: normal; font-weight: 600; }
-  .mlp-hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+  .mlp-hero { background: #1a1a1d; color: #f3f3f1; background-image: radial-gradient(900px 420px at 12% 0%, rgba(111,98,221,.32), transparent 60%); }
+  .mlp-hero-inner { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; gap: 40px; padding-top: 72px; padding-bottom: 72px; }
+  .mlp-eyebrow-dark { background: rgba(255,255,255,.1); color: #d9d6f7; }
+  .mlp-hero-title { font-size: clamp(2.2rem, 1.2rem + 3.6vw, 3.6rem); line-height: 1.05; margin: 0 0 18px; color: #fff; letter-spacing: -0.02em; }
+  .mlp-hero-tagline { font-size: 1.12rem; line-height: 1.6; color: #d9d9dd; max-width: 56ch; margin-bottom: 26px; }
+  .mlp-hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
   .mlp-btn-light { background: #fff; color: #1a1a1d; }
-  .mlp-btn-light:hover { box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
-  .mlp-btn-outline-light { border-color: rgba(255,255,255,0.28); color: #fff; }
-  .mlp-btn-outline-light:hover { border-color: #fff; }
+  .mlp-btn-light:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+  .mlp-btn-outline-light { background: transparent; color: #fff; border-color: rgba(255,255,255,.45); }
+  .mlp-btn-outline-light:hover { border-color: #fff; background: rgba(255,255,255,.08); }
+  .mlp-hero-cmd { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 8px 8px 14px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; }
+  .mlp-hero-copy { min-width: 0; }
+  .mlp-hero-cmd code { min-width: 0; background: none; color: #f3f3f1; padding: 0; font-size: .88rem; overflow-x: auto; white-space: nowrap; }
+  .mlp-hero-mark { display: flex; justify-content: center; }
+  .mlp-hero-mark img { width: min(100%, 300px); height: auto; padding: 28px; background: #f3f3f1; border-radius: 24px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
 
-  .mlp-why-card p:last-child { margin-bottom: 0; }
-  .mlp-why-card a { color: var(--ml-primary); font-weight: 600; text-decoration: none; }
-  .mlp-why-card a:hover { text-decoration: underline; }
-  .mlp-status-line { margin-top: 20px; font-size: 0.92rem; color: var(--ml-ink-soft); }
-  .mlp-status-line strong { color: var(--ml-ink); }
+  .mlc-copy { font: inherit; font-size: .8rem; font-weight: 600; padding: 6px 12px; min-height: 32px; color: #fff; background: #4338a0; border: 1px solid #4338a0; border-radius: 6px; cursor: pointer; transition: transform 120ms ease, filter 120ms ease; white-space: nowrap; }
+  .mlc-copy:hover { filter: brightness(1.12); }
+  .mlc-copy:active { transform: scale(.96); }
+  .mlc-copy:focus-visible, .mlt-tab:focus-visible, .mlp-faq-item summary:focus-visible, .ml-btn:focus-visible, .ml-nav a:focus-visible, .ml-wordmark:focus-visible, .mlp-demo-card a:focus-visible, .ml-footer a:focus-visible { outline: 3px solid #6f62dd; outline-offset: 2px; border-radius: 6px; }
 
-  .mlp-demo-card { display: flex; flex-direction: column; gap: 10px; transition: transform 140ms ease, box-shadow 140ms ease; }
-  .mlp-demo-card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(26,26,29,0.12); }
-  .mlp-demo-card-link { text-decoration: none; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-  .mlp-demo-name { font-family: var(--ml-font-display); font-weight: 600; font-size: 1.15rem; }
-  .mlp-demo-desc { font-size: 0.92rem; margin: 0; flex: 1; }
-  .mlp-demo-cta { font-size: 0.86rem; font-weight: 600; color: var(--ml-primary); }
-  .mlp-demo-standalone-link { font-size: 0.82rem; font-weight: 600; color: var(--ml-ink-soft); text-decoration: none; border-top: 1px solid var(--ml-border, #e3e3e0); padding-top: 8px; }
+  .mlt-list { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .mlt-tab { font: inherit; font-size: .92rem; font-weight: 600; padding: 9px 16px; min-height: 40px; border-radius: 999px; border: 1px solid var(--ml-border); background: var(--ml-bg-alt); color: var(--ml-ink-soft); cursor: pointer; transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease; }
+  .mlt-tab:hover { border-color: var(--ml-primary); color: var(--ml-primary); }
+  .mlt-tab:active { transform: scale(.97); }
+  .mlt-tab[aria-selected="true"] { background: var(--ml-primary); border-color: var(--ml-primary); color: #fff; }
+  .mlt-panel[hidden] { display: none; }
+
+  .mlp-shot { margin: 0; background: var(--ml-bg-alt); border: 1px solid var(--ml-border); border-radius: var(--ml-radius); box-shadow: var(--ml-shadow); overflow: hidden; }
+  .mlp-shot img { display: block; width: 100%; height: auto; }
+  .mlp-shot figcaption { padding: 12px 18px; font-size: .9rem; color: var(--ml-ink-soft); border-top: 1px solid var(--ml-border); }
+  .mlp-shot-code pre { margin: 0; padding: 24px; background: #1a1a1d; color: #f3f3f1; overflow-x: auto; font-size: .88rem; line-height: 1.7; }
+  .mlp-shot-code code { background: none; color: inherit; padding: 0; }
+
+  .mlp-caps { list-style: none; padding: 0; margin: 0; }
+  .mlp-cap { padding: 22px; transition: transform 160ms ease, box-shadow 160ms ease; }
+  .mlp-cap:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(26,26,29,.06), 0 16px 32px rgba(26,26,29,.1); }
+  .mlp-cap h3 { font-size: 1.05rem; margin-bottom: 8px; }
+  .mlp-cap p { margin: 0; font-size: .95rem; }
+  .mlp-more { margin-top: 22px; font-size: .95rem; }
+  .mlp-more a { color: var(--ml-primary); font-weight: 600; }
+
+  .mlp-layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
+  .mlp-layer { position: relative; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: center; padding: 20px 22px; background: var(--ml-bg-alt); border: 1px solid var(--ml-border); border-radius: var(--ml-radius); }
+  .mlp-layer:not(:last-child)::after { content: "\\2193  typed interfaces"; position: absolute; left: 22px; bottom: -26px; font-family: var(--ml-font-mono); font-size: .74rem; color: var(--ml-ink-faint); }
+  .mlp-layer-label b { display: block; font-size: 1.02rem; }
+  .mlp-layer-label span { display: block; font-size: .85rem; color: var(--ml-ink-faint); }
+  .mlp-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .mlp-chips li { font-family: var(--ml-font-mono); font-size: .8rem; padding: 6px 12px; border-radius: 6px; background: var(--ml-primary-soft); color: #2f2680; border: 1px solid #d8d4f0; }
+
+  .mlp-code { position: relative; background: #1a1a1d; border-radius: var(--ml-radius); }
+  .mlp-code .mlc-copy { position: absolute; top: 10px; right: 10px; }
+  .mlp-code pre { margin: 0; padding: 22px 110px 22px 22px; overflow-x: auto; color: #f3f3f1; font-size: .88rem; line-height: 1.7; }
+  .mlp-code code { background: none; color: inherit; padding: 0; }
+
+  .mlp-demo-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; transition: transform 160ms ease, box-shadow 160ms ease; }
+  .mlp-demo-card:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(26,26,29,.06), 0 16px 32px rgba(26,26,29,.1); }
+  .mlp-demo-card-link { display: block; padding: 24px 24px 12px; text-decoration: none; flex: 1; }
+  .mlp-demo-name { display: block; font-weight: 700; font-size: 1.1rem; margin-bottom: 8px; color: var(--ml-ink); }
+  .mlp-demo-desc { font-size: .92rem; margin-bottom: 14px; }
+  .mlp-demo-cta { color: var(--ml-primary); font-weight: 600; font-size: .92rem; }
+  .mlp-demo-standalone-link { display: block; padding: 12px 24px; border-top: 1px solid var(--ml-border); font-size: .85rem; color: var(--ml-ink-soft); text-decoration: none; }
   .mlp-demo-standalone-link:hover { color: var(--ml-primary); }
 
-  .mlp-themes-card {
-    display: flex; align-items: center; justify-content: space-between; gap: 32px;
-    background: linear-gradient(120deg, var(--ml-primary-soft), var(--ml-accent-soft));
-    border-color: transparent;
-  }
-  .mlp-themes-card h2 { margin-top: 4px; }
-  .mlp-themes-card p { margin-bottom: 0; max-width: 56ch; }
-  .mlp-themes-card > a { flex-shrink: 0; }
+  .mlp-themes-card { display: flex; align-items: center; justify-content: space-between; gap: 32px; background: linear-gradient(120deg, #ebe9f6, #f3e8e7); }
+  .mlp-themes-card h2 { font-size: 1.5rem; max-width: 24ch; }
+  .mlp-themes-card p { max-width: 52ch; margin: 0; }
+  .mlp-themes-card .ml-eyebrow { background: #fff; }
 
-  .mlp-faq-list { display: flex; flex-direction: column; gap: 12px; }
-  .mlp-faq-item { background: var(--ml-bg-alt); border: 1px solid var(--ml-border); border-radius: var(--ml-radius-sm); padding: 6px 20px; }
-  .mlp-faq-item summary { cursor: pointer; padding: 14px 0; font-family: var(--ml-font-display); font-weight: 600; font-size: 1.02rem; list-style: none; }
+  .mlp-faq-list { display: grid; gap: 10px; max-width: 820px; }
+  .mlp-faq-item { background: var(--ml-bg-alt); border: 1px solid var(--ml-border); border-radius: var(--ml-radius); padding: 0 20px; transition: border-color 140ms ease; }
+  .mlp-faq-item[open] { border-color: #b9b3e6; }
+  .mlp-faq-item summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 600; display: flex; justify-content: space-between; gap: 12px; min-height: 48px; }
   .mlp-faq-item summary::-webkit-details-marker { display: none; }
-  .mlp-faq-item summary::after { content: "+"; float: right; color: var(--ml-ink-faint); font-weight: 400; }
-  .mlp-faq-item[open] summary::after { content: "−"; }
-  .mlp-faq-item p { padding-bottom: 16px; margin-bottom: 0; }
+  .mlp-faq-item summary::after { content: "+"; font-family: var(--ml-font-mono); color: var(--ml-ink-soft); }
+  .mlp-faq-item[open] summary::after { content: "\\2212"; }
+  .mlp-faq-item p { padding-bottom: 16px; margin: 0; }
 
-  @media (max-width: 620px) {
-    .mlp-hero { padding: 64px 0 48px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mlp-hero-copy > * { animation: mlp-rise 560ms cubic-bezier(.2,.7,.2,1) both; }
+    .mlp-hero-copy > *:nth-child(2) { animation-delay: 60ms; } .mlp-hero-copy > *:nth-child(3) { animation-delay: 120ms; }
+    .mlp-hero-copy > *:nth-child(4) { animation-delay: 180ms; } .mlp-hero-copy > *:nth-child(5) { animation-delay: 240ms; }
+    .mlp-hero-mark img { animation: mlp-pop 700ms cubic-bezier(.2,.8,.2,1) 120ms both; }
+    .mlt-panel:not([hidden]) { animation: mlp-fade 260ms ease both; }
+    @keyframes mlp-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    @keyframes mlp-pop { from { opacity: 0; transform: scale(.9) rotate(-2deg); } to { opacity: 1; transform: none; } }
+    @keyframes mlp-fade { from { opacity: 0; } to { opacity: 1; } }
+  }
+
+  @media (max-width: 860px) {
+    .mlp-hero-inner { grid-template-columns: minmax(0, 1fr); padding-top: 48px; padding-bottom: 48px; }
+    .mlp-hero-mark { order: -1; justify-content: flex-start; }
+    .mlp-hero-mark img { width: 140px; padding: 16px; border-radius: 16px; }
+    .mlp-layer { grid-template-columns: 1fr; gap: 10px; }
     .mlp-themes-card { flex-direction: column; align-items: flex-start; }
+  }
+  @media (max-width: 620px) {
+    .mlp-code pre { padding-right: 22px; padding-top: 52px; }
+    .mlp-hero-cmd code { font-size: .78rem; }
   }
 `;
