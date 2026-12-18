@@ -385,7 +385,7 @@ const PAGE_CSS = `
 
   .mlp-code { position: relative; background: #1a1a1d; border-radius: var(--ml-radius); }
   .mlp-code .mlc-copy { position: absolute; top: 10px; right: 10px; }
-  .mlp-code pre { margin: 0; padding: 22px 110px 22px 22px; overflow-x: auto; color: #f3f3f1; font-size: .88rem; line-height: 1.7; }
+  .mlp-code pre { margin: 0; padding: 22px 110px 22px 22px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #f3f3f1; font-size: .88rem; line-height: 1.7; }
   .mlp-code code { background: none; color: inherit; padding: 0; }
 
   .mlp-demo-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; transition: transform 160ms ease, box-shadow 160ms ease; }

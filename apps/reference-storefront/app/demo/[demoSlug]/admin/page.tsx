@@ -33,7 +33,7 @@ export default async function AdminHomePage({ params }: { params: Promise<{ demo
         pages is also available to an AI agent through the admin MCP server.
       </p>
 
-      <aside className="mla-start" aria-labelledby="start-here">
+      <section className="mla-start" aria-labelledby="start-here">
         <h2 id="start-here">Start here</h2>
         <ol>
           <li>
@@ -47,7 +47,7 @@ export default async function AdminHomePage({ params }: { params: Promise<{ demo
             <Link href={`/demo/${demoSlug}/start`}>what this store demonstrates</Link>.
           </li>
         </ol>
-      </aside>
+      </section>
 
       <dl className="mla-stats" aria-label="Store at a glance">
         <div className="mla-stat">

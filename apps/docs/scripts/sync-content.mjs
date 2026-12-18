@@ -75,15 +75,19 @@ for (const { from, to } of sources) {
   console.log(`[sync-content] synced ${from} -> ${to}`)
 }
 
-// The repo README references screenshots by repo-relative path (docs/assets/...), which the docs
-// build cannot resolve. Point them at the raw GitHub file instead so the synced page renders them.
+// The repo README references images by repo-relative path (docs/assets/...), which the docs build
+// cannot resolve. Copy those assets into public/readme-assets/ (build output, gitignored) and point
+// the synced page at them so the images render here without waiting on a GitHub raw URL.
 {
+  const assetsSrc = join(repoRoot, 'docs', 'assets')
+  const assetsOut = join(appRoot, 'public', 'readme-assets')
+  rmSync(assetsOut, { recursive: true, force: true })
+  if (existsSync(assetsSrc)) cpSync(assetsSrc, assetsOut, { recursive: true })
   const readmeOut = join(contentDir, 'readme.md')
-  const raw = readFileSync(readmeOut, 'utf8').replace(
-    /(!\[[^\]]*\]\()(docs\/assets\/[^)\s]+)(\))/g,
-    (_w, open, path, close) => `${open}https://raw.githubusercontent.com/mdostal/mercatus-liber/master/${path}${close}`
-  )
-  writeFileSync(readmeOut, raw)
+  const fixed = readFileSync(readmeOut, 'utf8')
+    .replace(/(!\[[^\]]*\]\()docs\/assets\//g, '$1/readme-assets/')
+    .replace(/(src=")docs\/assets\//g, '$1/readme-assets/')
+  writeFileSync(readmeOut, fixed)
 }
 
 // Planning corpus: every epic's real `.pHive/epics/<name>/docs/design-discussion.md` is synced
