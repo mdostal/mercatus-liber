@@ -23,6 +23,9 @@ export const ADMIN_CSS = `
   --a-danger: #a13a3a; --a-danger-bg: #fbeeee; --a-ok: #1f6b3a; --a-ok-bg: #e8f4ec; --a-warn: #7a4b00; --a-warn-bg: #fbf1dc;
   --a-shadow: 0 1px 2px rgba(26,26,29,.05), 0 6px 18px rgba(26,26,29,.06);
   --a-radius: 8px;
+  /* admin-ui components read the theming package's variables; point them at the admin's own palette */
+  --color-text: var(--a-ink); --color-text-muted: var(--a-soft); --color-border: var(--a-field); --color-surface: var(--a-surface);
+  --color-background: var(--a-bg); --color-primary: var(--a-primary); --color-on-primary: var(--a-primary-ink);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -124,6 +127,11 @@ body:has(.mla) > nav[aria-label="Site utility links"], body:has(.mla) header:not
 .mla-badge-off { background: var(--a-surface-2); color: var(--a-soft); border-color: var(--a-line); }
 .mla-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .mla caption { text-align: left; }
+
+.mla .mla-disclosure { background: var(--a-surface); border: 1px solid var(--a-line); border-radius: var(--a-radius); padding: 0 16px; }
+.mla .mla-disclosure > summary { cursor: pointer; padding: 12px 0; font-weight: 700; min-height: 44px; display: flex; align-items: center; color: var(--a-ink); }
+.mla .mla-disclosure[open] > summary { border-bottom: 1px solid var(--a-line); margin-bottom: 12px; }
+.mla .mla-stickybar { position: sticky; bottom: 0; z-index: 2; margin: 16px -16px 0; padding: 12px 16px; background: var(--a-surface); border-top: 1px solid var(--a-line); }
 
 /* ---- forms ---- */
 .mla label { display: inline-block; font-weight: 600; font-size: 14px; color: var(--a-ink); margin: 6px 0 4px; }

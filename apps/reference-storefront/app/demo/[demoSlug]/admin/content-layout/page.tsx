@@ -69,11 +69,9 @@ export default async function AdminContentLayoutPage({ params }: { params: Promi
         <Link href={`/demo/${demoSlug}/admin`}>← Admin</Link>
       </p>
       <h1>Admin: Content &amp; Layout</h1>
-      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
-        Connects <code>@mercatus-liber/theming</code>&apos;s per-page-type <code>LayoutTemplate</code> system to{" "}
-        <code>@mercatus-liber/cms</code>&apos;s Page/section content -- pick a layout template independently for
-        each page type below (additive on top of, never instead of, the whole-bundle picker at{" "}
-        <Link href="/themes">/themes</Link>), and edit the home page&apos;s real CMS content inline underneath it.
+      <p>
+        Choose a layout for each kind of page, and edit the home page&rsquo;s content. A layout you pick here sits on
+        top of the theme bundle chosen in the <Link href="/themes">theme gallery</Link>; it never replaces it.
       </p>
 
       <section>
@@ -82,9 +80,9 @@ export default async function AdminContentLayoutPage({ params }: { params: Promi
           <thead>
             <tr>
               <th>Page type</th>
-              <th>Live on storefront now</th>
-              <th>This dashboard&apos;s override</th>
-              <th>Set template</th>
+              <th>In use now</th>
+              <th>Your override</th>
+              <th>Change</th>
             </tr>
           </thead>
           <tbody>
@@ -98,7 +96,7 @@ export default async function AdminContentLayoutPage({ params }: { params: Promi
                 </td>
                 <td>
                   {row.adminOverrideKey ?? (
-                    <em style={{ color: "var(--a-soft, #4a4a50)" }}>not set -- following the active theme bundle / default</em>
+                    <em style={{ color: "var(--a-soft, #4a4a50)" }}>none: following the theme bundle</em>
                   )}
                 </td>
                 <td>
@@ -128,6 +126,8 @@ export default async function AdminContentLayoutPage({ params }: { params: Promi
       <section>
         <h2>Home page content</h2>
         {homePage ? (
+          <details className="mla-disclosure">
+          <summary>Edit the home page ({homePage.sections.length} sections)</summary>
           <form action={updateCmsPageAction}>
             <input type="hidden" name="demoSlug" value={demoSlug} />
             <input type="hidden" name="id" value={homePage.id} />
@@ -147,10 +147,11 @@ export default async function AdminContentLayoutPage({ params }: { params: Promi
               categoryOptions={categoryOptions}
               productOptions={productOptions}
             />
-            <p>
+            <p className="mla-stickybar">
               <button type="submit">Save home page</button>
             </p>
           </form>
+          </details>
         ) : (
           <p>
             No CMS home page exists yet for this demo (expected slug &ldquo;{homeSlug}&rdquo;) -- create one via{" "}
