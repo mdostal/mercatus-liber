@@ -88,6 +88,10 @@ body:has(.mla) > nav[aria-label="Site utility links"], body:has(.mla) header:not
 .mla-bar strong { color: var(--a-ink); font-weight: 600; }
 .mla-role { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--a-primary-soft); color: var(--a-link); font-size: 12px; font-weight: 600; }
 .mla-content { padding-top: 8px; }
+.mla-content fieldset { min-width: 0; }
+.mla-content :where(form, section, main, div) { min-width: 0; }
+.mla-content :where(img, svg, video, canvas) { max-width: 100%; height: auto; }
+.mla-content :where(input, select, textarea) { max-width: 100%; }
 
 .mla h1 { margin: 6px 0 10px; font-size: clamp(1.45rem, 1.1rem + 1.2vw, 1.95rem); line-height: 1.2; font-weight: 700; color: var(--a-ink); letter-spacing: -.01em; }
 .mla h2 { margin: 28px 0 10px; font-size: 1.1rem; line-height: 1.3; font-weight: 700; color: var(--a-ink); }
@@ -114,6 +118,13 @@ body:has(.mla) > nav[aria-label="Site utility links"], body:has(.mla) header:not
 .mla th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--a-faint); font-weight: 700; background: var(--a-surface-2); padding: 9px 12px; border-bottom: 1px solid var(--a-line); white-space: nowrap; }
 .mla td { overflow-wrap: anywhere; padding: 9px 12px; border-bottom: 1px solid var(--a-line); vertical-align: top; color: var(--a-soft); }
 .mla tbody tr:last-child td { border-bottom: 0; }
+.mla td, .mla th { min-width: 5.5rem; }
+.mla td:first-child, .mla th:first-child { min-width: 8.5rem; }
+.mla td button, .mla td .mla-btn { white-space: nowrap; }
+.mla-actions { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
+.mla-actions form { margin: 0; }
+.mla .mla-btn-danger { color: var(--a-danger); border-color: var(--a-danger); background: transparent; }
+.mla .mla-btn-danger:hover { background: var(--a-danger-bg); }
 .mla tbody tr { transition: background-color 120ms ease; }
 .mla tbody tr:hover { background: var(--a-surface-2); }
 .mla td:first-child { color: var(--a-ink); }
@@ -168,6 +179,10 @@ body:has(.mla) > nav[aria-label="Site utility links"], body:has(.mla) header:not
 
 /* ---- dashboard ---- */
 .mla .mla-lede { font-size: 15px; margin-bottom: 18px; }
+.mla-start { background: var(--a-primary-soft); border: 1px solid var(--a-line); border-radius: var(--a-radius); padding: 4px 18px 10px; margin: 0 0 16px; }
+.mla .mla-start h2 { margin: 10px 0 4px; font-size: 1rem; }
+.mla-start ol { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
+.mla-start li { color: var(--a-ink); }
 .mla-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 8px; padding: 0; list-style: none; }
 .mla-stat { background: var(--a-surface); border: 1px solid var(--a-line); border-radius: var(--a-radius); padding: 14px 16px; }
 .mla .mla-stat dt { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--a-faint); margin: 0; }

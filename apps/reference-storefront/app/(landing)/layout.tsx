@@ -72,7 +72,8 @@ export default function LandingRootLayout({ children }: { children: ReactNode })
           href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
         />
         <link rel="icon" href="/logo-mark.svg" type="image/svg+xml" />
-        <meta name="theme-color" content="#f3f3f1" />
+        <meta name="theme-color" content="#f3f3f1" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#151518" media="(prefers-color-scheme: dark)" />
         <style>{LANDING_CSS}</style>
       </head>
       <body className="ml-body">
@@ -92,6 +93,19 @@ export default function LandingRootLayout({ children }: { children: ReactNode })
               <a href={`${docsUrl}/whats-new`}>What&rsquo;s new</a>
               <a href={REPO_URL} className="ml-nav-cta">GitHub</a>
             </nav>
+            <details className="ml-menu">
+              <summary aria-label="Menu">
+                <span aria-hidden="true" className="ml-menu-ic" />
+                Menu
+              </summary>
+              <nav aria-label="Primary (menu)">
+                <a href="/themes">Themes</a>
+                <a href="/architecture">Architecture</a>
+                <a href={docsUrl}>Docs</a>
+                <a href={`${docsUrl}/whats-new`}>What&rsquo;s new</a>
+                <a href={REPO_URL}>GitHub</a>
+              </nav>
+            </details>
           </div>
         </header>
 
@@ -213,6 +227,7 @@ const LANDING_CSS = `
   a { color: inherit; }
   code { font-family: var(--ml-font-mono); font-size: 0.9em; background: var(--ml-primary-soft); color: var(--ml-primary); padding: 0.1em 0.4em; border-radius: 5px; }
 
+
   /* Header */
   .ml-header { position: sticky; top: 0; z-index: 50; background: rgba(243,243,241,0.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ml-border); }
   .ml-header-inner { display: flex; align-items: center; justify-content: space-between; padding: 16px 28px; gap: 24px; }
@@ -275,19 +290,52 @@ const LANDING_CSS = `
   .ml-grid-3 { grid-template-columns: repeat(3, 1fr); }
   .ml-grid-2 { grid-template-columns: repeat(2, 1fr); }
 
+  .ml-menu { display: none; position: relative; }
+  .ml-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--ml-border); border-radius: 999px; background: var(--ml-bg-alt); font-weight: 600; font-size: .92rem; color: var(--ml-ink); }
+  .ml-menu > summary::-webkit-details-marker { display: none; }
+  .ml-menu > summary:focus-visible { outline: 2px solid var(--ml-primary); outline-offset: 2px; }
+  .ml-menu-ic, .ml-menu-ic::before { display: block; width: 16px; height: 2px; background: currentColor; border-radius: 2px; position: relative; }
+  .ml-menu-ic::before { content: ""; top: -5px; box-shadow: 0 10px 0 currentColor; }
+  .ml-menu nav { position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; display: grid; padding: 8px; background: var(--ml-bg-alt); border: 1px solid var(--ml-border); border-radius: 12px; box-shadow: var(--ml-shadow); }
+  .ml-menu nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; text-decoration: none; color: var(--ml-ink); font-weight: 500; }
+  .ml-menu nav a:hover { background: var(--ml-primary-soft); }
+  @media (prefers-reduced-motion: no-preference) { .ml-menu[open] nav { animation: ml-drop 160ms cubic-bezier(.2,.7,.2,1) both; } @keyframes ml-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } } }
+
   @media (max-width: 860px) {
     .ml-footer-inner { grid-template-columns: 1fr 1fr; }
     .ml-header-inner { flex-wrap: wrap; gap: 10px 20px; padding: 12px 28px; }
     .ml-grid-3 { grid-template-columns: 1fr 1fr; }
   }
+  @media (max-width: 720px) {
+    .ml-nav { display: none; }
+    .ml-menu { display: block; }
+    .ml-header-inner { flex-wrap: nowrap; }
+  }
   @media (max-width: 620px) {
-    .ml-nav { gap: 6px 18px; }
-    .ml-nav a { padding: 8px 0; }
-    .ml-nav a.ml-nav-cta { padding: 8px 14px; }
     .ml-shell { padding: 0 20px; }
     .ml-header-inner { padding: 10px 20px; }
     .ml-footer-inner { grid-template-columns: 1fr; }
     .ml-grid-3, .ml-grid-2 { grid-template-columns: 1fr; }
     .ml-section { padding: 48px 0; }
   }
+
+  /* Dark scheme: follows the visitor's system setting. Tokens flip here; the few hard-coded
+     light surfaces on the home page are overridden below. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --ml-bg: #151518; --ml-bg-alt: #1f1f24;
+      --ml-ink: #f1f1ef; --ml-ink-soft: #cbcbd1; --ml-ink-faint: #a9a9b2;
+      --ml-border: #3a3a43;
+      --ml-primary: #a69df2; --ml-primary-ink: #14123a; --ml-primary-soft: #2b2850;
+      --ml-accent: #f19a9a; --ml-accent-soft: #3a2124;
+      --ml-shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 24px rgba(0,0,0,0.35);
+    }
+    .ml-header { background: rgba(21,21,24,0.86); }
+    .ml-skip-link { color: #151518; }
+    .ml-nav a.ml-nav-cta, .ml-nav a.ml-nav-cta:hover { color: var(--ml-primary-ink); }
+    .ml-btn-primary:hover { box-shadow: 0 8px 20px rgba(0,0,0,0.45); }
+  }
+
+
 `;

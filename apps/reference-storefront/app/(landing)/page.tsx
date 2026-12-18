@@ -118,18 +118,18 @@ export default function LandingPage() {
       label: "Admin dashboard",
       content: (
         <figure className="mlp-shot">
-          <img src="/landing/admin-dashboard.png" alt="The admin dashboard: sidebar of sections, three store counters and cards for catalog, orders, promotions and settings" width={1400} height={880} loading="lazy" />
+          <div className="mlp-shot-scroll" tabIndex={0} role="region" aria-label="Screenshot, scrolls sideways on small screens"><img src="/landing/admin-dashboard.png" alt="The admin dashboard: sidebar of sections, three store counters and cards for catalog, orders, promotions and settings" width={1400} height={880} loading="lazy" /></div>
           <figcaption>One admin for the catalog, content, orders, promotions and the adapters underneath.</figcaption>
         </figure>
       ),
     },
     {
-      id: "metrics",
-      label: "Metrics",
+      id: "catalog",
+      label: "Catalog",
       content: (
         <figure className="mlp-shot">
-          <img src="/landing/admin-metrics.png" alt="The metrics page: revenue over time, order volume, top products, conversion funnel and promotion redemption" width={1400} height={880} loading="lazy" />
-          <figcaption>Revenue, orders, funnel and promotion redemption from an owned analytics layer.</figcaption>
+          <div className="mlp-shot-scroll" tabIndex={0} role="region" aria-label="Screenshot, scrolls sideways on small screens"><img src="/landing/admin-catalog.png" alt="The catalog page: a table of products with a status badge and short id for each" width={1400} height={880} loading="lazy" /></div>
+          <figcaption>Products with their status at a glance. Open one to edit its variants, prices and stock.</figcaption>
         </figure>
       ),
     },
@@ -360,7 +360,9 @@ const PAGE_CSS = `
   .mlt-panel[hidden] { display: none; }
 
   .mlp-shot { margin: 0; background: var(--ml-bg-alt); border: 1px solid var(--ml-border); border-radius: var(--ml-radius); box-shadow: var(--ml-shadow); overflow: hidden; }
+  .mlp-shot-scroll { overflow-x: auto; }
   .mlp-shot img { display: block; width: 100%; height: auto; }
+  @media (max-width: 720px) { .mlp-shot-scroll img { width: 760px; max-width: none; } }
   .mlp-shot figcaption { padding: 12px 18px; font-size: .9rem; color: var(--ml-ink-soft); border-top: 1px solid var(--ml-border); }
   .mlp-shot-code pre { margin: 0; padding: 24px; background: #1a1a1d; color: #f3f3f1; overflow-x: auto; font-size: .88rem; line-height: 1.7; }
   .mlp-shot-code code { background: none; color: inherit; padding: 0; }
@@ -429,6 +431,17 @@ const PAGE_CSS = `
   }
   @media (max-width: 620px) {
     .mlp-code pre { padding-right: 22px; padding-top: 52px; }
-    .mlp-hero-cmd code { font-size: .78rem; }
+    .mlp-hero-cmd code { font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
+    .mlp-hero-cmd { align-items: flex-start; }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .mlt-tab[aria-selected="true"] { color: var(--ml-primary-ink); }
+    .mlp-hero-mark img { background: #e9e1d2; }
+    .mlp-chips li { color: #d9d6f7; border-color: #4a4580; }
+    .mlp-themes-card { background: linear-gradient(120deg, #26233f, #31242a); }
+    .mlp-themes-card .ml-eyebrow { background: #1f1f24; }
+    .mlp-faq-item[open] { border-color: #5b4fd1; }
+    .mlp-cap:hover, .mlp-demo-card:hover { box-shadow: 0 2px 4px rgba(0,0,0,.4), 0 16px 32px rgba(0,0,0,.4); }
   }
 `;

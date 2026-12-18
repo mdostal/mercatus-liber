@@ -102,34 +102,40 @@ export default function ArchitecturePage() {
     })),
   }));
 
+  const isUniform = (r: (typeof perDemoSubsystemRows)[number]) =>
+    r.bySlug.every((c) => c.info.adapter === r.bySlug[0]?.info.adapter);
+  const differingRows = perDemoSubsystemRows.filter((r) => !isUniform(r));
+  const uniformRows = perDemoSubsystemRows.filter(isUniform);
+
   return (
     <div className="ml-shell mla-page">
       <style>{ARCHITECTURE_CSS}</style>
 
       <section className="mla-intro">
         <span className="ml-eyebrow">Architecture</span>
-        <h1>Adapters: choose any provider without changing the core</h1>
+        <h1>Swap any provider without touching the core</h1>
         <p>
-          Every subsystem that could plausibly have more than one real-world implementation &mdash; where
-          data lives, what powers the CMS, who processes a payment, how analytics events are collected, who
-          fulfills an order, who ships a package &mdash; is defined as a small, typed interface in its own
-          package. The rest of the app (catalog, cart, checkout, admin UI, the AI tool catalog) talks only to
-          that interface. A merchant picks concrete implementations once, at startup, via environment
-          variables; swapping one out is meant to never require touching catalog, cart, or CMS code.
+          Anything that could have more than one real-world implementation (where data lives, who takes
+          payment, who ships a parcel) is a small typed interface in its own package. The catalog, cart,
+          checkout and admin talk only to that interface. You choose the implementation once, at startup,
+          with environment variables.
         </p>
+        <ol className="mla-flow" aria-label="How a request reaches a provider">
+          <li><strong>Your storefront</strong><span>catalog, cart, checkout, admin</span></li>
+          <li aria-hidden="true" className="mla-flow-arrow">&rarr;</li>
+          <li><strong>Typed interface</strong><span>one small contract per subsystem</span></li>
+          <li aria-hidden="true" className="mla-flow-arrow">&rarr;</li>
+          <li><strong>Adapter</strong><span>Stripe, Postgres, Shippo, in-memory&hellip;</span></li>
+        </ol>
       </section>
 
       <section className="mla-section">
         <h2>This deployment&rsquo;s live adapter wiring</h2>
         <p className="mla-lede">
-          Computed fresh from this process&rsquo;s own environment variables on every request (
-          <code>lib/adapter-info.ts</code>&rsquo;s <code>getAdapterInfo()</code>) &mdash; not a static claim.
-          <strong> All three demo stores on this deployment (print-shop, northline, broadleaf) share this
-          exact wiring</strong>, since it&rsquo;s process-wide, not per-store: a real merchant configures these
-          env vars once for their own deployment. (Persistence and the 14 subsystems built on top of it are
-          the exceptions &mdash; see the per-demo table right below.)
+          Read from this server&rsquo;s environment on every request, not a static claim. The three sample
+          stores share this wiring because it is process-wide; only persistence differs per store (next table).
         </p>
-        <div className="mla-table-wrap">
+        <div className="mla-table-wrap" role="region" aria-label="Live adapter wiring, scrollable" tabIndex={0}>
           <table className="mla-table">
             <thead>
               <tr>
@@ -156,18 +162,10 @@ export default function ArchitecturePage() {
       <section className="mla-section">
         <h2>Persistence, per demo store</h2>
         <p className="mla-lede">
-          Unlike every subsystem above, catalog persistence and the 14 subsystems built on top of it
-          (inventory, the named Catalog entity, cart, orders, customer profiles, promotions, reviews,
-          storefront views, bundles, recommendations, advertising, service areas, the internal BI event
-          log, and fulfillment routing) are each resolved separately per demo store
-          (per-demo-backend-diversity and full-commerce-persistence-audit epics) &mdash; each store can
-          genuinely run a different real database, not one process-wide choice. This table proves it live,
-          computed fresh per demo on every request; every one of these rows besides &ldquo;Persistence
-          (catalog)&rdquo; is Postgres-only in this pass (real Mongo/Convex/SQLite equivalents are out of
-          scope, see lib/services.ts&rsquo;s own doc comments), so each shows either &ldquo;Postgres&rdquo;
-          or the in-memory reference default.
+          Each sample store resolves its own persistence, so one can run on Postgres while another uses the
+          in-memory default. Rows that match across all three stores are folded into one line.
         </p>
-        <div className="mla-table-wrap">
+        <div className="mla-table-wrap" role="region" aria-label="Persistence per sample store, scrollable" tabIndex={0}>
           <table className="mla-table">
             <thead>
               <tr>
@@ -178,7 +176,7 @@ export default function ArchitecturePage() {
               </tr>
             </thead>
             <tbody>
-              {perDemoSubsystemRows.map((row) => (
+              {differingRows.map((row) => (
                 <tr key={row.subsystem}>
                   <td className="mla-subsystem">{row.subsystem}</td>
                   {row.bySlug.map(({ slug, info }) => (
@@ -188,6 +186,26 @@ export default function ArchitecturePage() {
                   ))}
                 </tr>
               ))}
+              {uniformRows.length > 0 && (
+                <tr>
+                  <td className="mla-subsystem">
+                    Same on every store ({uniformRows.length})
+                    <details className="mla-more">
+                      <summary>Show which</summary>
+                      <ul>
+                        {uniformRows.map((r) => (
+                          <li key={r.subsystem}>{r.subsystem}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  </td>
+                  {uniformRows[0]!.bySlug.map(({ slug, info }) => (
+                    <td key={slug}>
+                      <span className="mla-badge">{info.adapter}</span>
+                    </td>
+                  ))}
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -293,7 +311,7 @@ const ADAPTER_PAIRS = [
 ] as const;
 
 const ARCHITECTURE_CSS = `
-  .mla-page { padding: 64px 0 96px; }
+  .mla-page { padding-block: 64px 96px; }
   .mla-intro { max-width: 760px; margin-bottom: 44px; }
   .mla-intro h1 { font-size: clamp(2rem, 4vw, 2.6rem); }
   .mla-intro p { font-size: 1.02rem; }
@@ -303,8 +321,18 @@ const ARCHITECTURE_CSS = `
   .mla-lede { max-width: 780px; }
   .mla-lede strong { color: var(--ml-ink); }
 
+  .mla-flow { list-style: none; display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: stretch; margin: 28px 0 0; padding: 0; }
+  .mla-flow li:not(.mla-flow-arrow) { background: var(--ml-bg-alt); border: 1px solid var(--ml-border); border-radius: var(--ml-radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+  .mla-flow li strong { font-size: 0.95rem; color: var(--ml-ink); }
+  .mla-flow li span { font-size: 0.84rem; color: var(--ml-ink-soft); }
+  .mla-flow-arrow { align-self: center; color: var(--ml-primary); font-size: 1.3rem; }
+  @media (max-width: 720px) { .mla-flow { grid-template-columns: 1fr; } .mla-flow-arrow { transform: rotate(90deg); justify-self: center; } }
+  .mla-more { margin-top: 6px; font-weight: 400; }
+  .mla-more summary { cursor: pointer; color: var(--ml-primary); font-size: 0.84rem; }
+  .mla-more ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.84rem; color: var(--ml-ink-soft); }
+  .mla-table-wrap:focus-visible { outline: 2px solid var(--ml-primary); outline-offset: 2px; }
   .mla-table-wrap { overflow-x: auto; border: 1px solid var(--ml-border); border-radius: var(--ml-radius); background: var(--ml-bg-alt); box-shadow: var(--ml-shadow); }
-  .mla-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 640px; }
+  .mla-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 560px; }
   .mla-table th { text-align: left; font-family: var(--ml-font-body); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ml-ink-faint); padding: 14px 18px; border-bottom: 1px solid var(--ml-border); }
   .mla-table td { padding: 14px 18px; border-bottom: 1px solid var(--ml-border); vertical-align: top; }
   .mla-table tr:last-child td { border-bottom: none; }

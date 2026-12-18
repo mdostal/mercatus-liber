@@ -1,6 +1,7 @@
 import type { CatalogService } from "@mercatus-liber/catalog";
 import Link from "next/link";
 import { StatusBadge } from "../StatusBadge";
+import { ConfirmSubmit } from "../ConfirmSubmit";
 import { notFound } from "next/navigation";
 import { isDemoSlug } from "../../../../../lib/demos";
 import { publishReviewAction, rejectReviewAction } from "../../../../../lib/actions";
@@ -50,8 +51,7 @@ export default async function AdminReviewsPage({ params }: { params: Promise<{ d
             <th>Author</th>
             <th>Title</th>
             <th>Status</th>
-            <th></th>
-            <th></th>
+            <th>Moderate</th>
           </tr>
         </thead>
         <tbody>
@@ -75,6 +75,7 @@ export default async function AdminReviewsPage({ params }: { params: Promise<{ d
                 <StatusBadge status={review.status} />
               </td>
               <td>
+                <div className="mla-actions">
                 {/* Real bug, found via test-coverage work: "rejected" is a terminal
                     outcome (see ReviewStatus's own doc comment) -- moderateReview now
                     throws ReviewAlreadyRejectedError for it, so this button must not
@@ -89,15 +90,14 @@ export default async function AdminReviewsPage({ params }: { params: Promise<{ d
                     <button type="submit">Publish</button>
                   </form>
                 ) : null}
-              </td>
-              <td>
                 {review.status !== "rejected" ? (
                   <form action={rejectReviewAction}>
                     <input type="hidden" name="demoSlug" value={demoSlug} />
                     <input type="hidden" name="id" value={review.id} />
-                    <button type="submit">Reject</button>
+                    <ConfirmSubmit message={`Reject the review "${review.title}"? A rejected review cannot be published later.`} className="mla-btn-danger">Reject</ConfirmSubmit>
                   </form>
                 ) : null}
+              </div>
               </td>
             </tr>
             );

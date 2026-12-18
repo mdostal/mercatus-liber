@@ -33,6 +33,22 @@ export default async function AdminHomePage({ params }: { params: Promise<{ demo
         pages is also available to an AI agent through the admin MCP server.
       </p>
 
+      <aside className="mla-start" aria-labelledby="start-here">
+        <h2 id="start-here">Start here</h2>
+        <ol>
+          <li>
+            <Link href={`${adminBase}/catalog`}>Review your products</Link>: titles, prices and stock.
+          </li>
+          <li>
+            <Link href={`${adminBase}/promotions`}>Set up a promotion</Link> to see discounts at checkout.
+          </li>
+          <li>
+            <Link href={`${adminBase}/settings`}>Check Settings</Link> for the adapter each subsystem uses, or read{" "}
+            <Link href={`/demo/${demoSlug}/start`}>what this store demonstrates</Link>.
+          </li>
+        </ol>
+      </aside>
+
       <dl className="mla-stats" aria-label="Store at a glance">
         <div className="mla-stat">
           <dt>Products</dt>
@@ -73,10 +89,6 @@ export default async function AdminHomePage({ params }: { params: Promise<{ demo
         </section>
       ))}
 
-      <p className="mla-note">
-        New here? <Link href={`/demo/${demoSlug}/start`}>The start page</Link> explains what this store demonstrates, and{" "}
-        <Link href={`${adminBase}/settings`}>Settings</Link> shows which adapter each subsystem is using right now.
-      </p>
     </main>
   );
 }

@@ -94,3 +94,29 @@
    properties, so a stylesheet rule with !important can replace just those two. */
 pre code span[style*="--shiki-light:#E36209"] { --shiki-light: #b34700 !important; }
 pre code span[style*="--shiki-dark:#6A737D"] { --shiki-dark: #8b949e !important; }
+
+/* Tables: scroll inside the article instead of clipping. Cells keep a readable minimum width so
+   words never break mid-way; the table scrolls sideways when it needs to. */
+article table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+article table th { text-align: left; }
+article table td, article table th { min-width: 8.5rem; vertical-align: top; }
+article table td:first-child, article table th:first-child { min-width: 7rem; }
+article table td code { white-space: normal; overflow-wrap: break-word; }
+article table:focus-visible { outline: 2px solid var(--x-color-primary-600, currentColor); outline-offset: 2px; }
+article pre { max-width: 100%; }
+
+/* Narrow screens: keep the brand on one line; the menu button carries the rest. */
+@media (max-width: 640px) {
+  .ml-nav-extra, .ml-docs-word { display: none; }
+}
+
+/* Dark mode: package names are links wrapped in <code>; the grey code chip needs a lighter link tint. */
+html.dark article a code, .dark article a > code { color: #c9c4f4; }
+/* Tab strips (quickstart) scroll instead of clipping on narrow screens. */
+[role="tablist"] { overflow-x: auto; max-width: 100%; scrollbar-width: thin; }
+[role="tablist"] > * { flex-shrink: 0; white-space: nowrap; }

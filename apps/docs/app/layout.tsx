@@ -27,25 +27,27 @@ const navbar = (
         <img src="/logo-mark.svg" alt="" width={30} height={21} />
         <b
           style={{
+            whiteSpace: 'nowrap',
             fontFamily: 'var(--x-font-mono)',
             fontWeight: 600,
             letterSpacing: '-0.01em'
           }}
         >
-          Mercatus Liber <span style={{ opacity: 0.75, fontWeight: 400 }}>Docs</span>
+          Mercatus Liber <span className="ml-docs-word" style={{ opacity: 0.75, fontWeight: 400 }}>Docs</span>
         </b>
       </span>
     }
     projectLink="https://github.com/mdostal/mercatus-liber"
   >
-    <a href="https://commerce.mdostal.com" style={{ fontSize: '0.875rem', fontWeight: 500 }}>
+    <a className="ml-nav-extra" href="https://commerce.mdostal.com" style={{ fontSize: '0.875rem', fontWeight: 500, whiteSpace: 'nowrap' }}>
       Live demos
     </a>
     <a
+      className="ml-nav-extra"
       href="https://github.com/mdostal/mercatus-liber/wiki"
       target="_blank"
       rel="noreferrer"
-      style={{ fontSize: '0.875rem', fontWeight: 500 }}
+      style={{ fontSize: '0.875rem', fontWeight: 500, whiteSpace: 'nowrap' }}
     >
       Wiki
     </a>
