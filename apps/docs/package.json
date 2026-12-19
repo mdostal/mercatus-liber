@@ -4,13 +4,17 @@
   "private": true,
   "description": "Mercatus Liber documentation site (Nextra + Next.js App Router), built from the repo's real docs/ tree via a predev/prebuild content-sync script.",
   "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "predev": "node scripts/sync-content.mjs",
     "dev": "next",
     "prebuild": "node scripts/sync-content.mjs",
     "build": "next build",
     "start": "next start",
-    "sync-content": "node scripts/sync-content.mjs"
+    "sync-content": "node scripts/sync-content.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "next": "^16.4.5",
@@ -23,6 +27,8 @@
     "@types/node": "^22.7.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^5.9.3"
+    "jsdom": "^25.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0"
   }
 }

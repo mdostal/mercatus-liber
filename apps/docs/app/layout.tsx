@@ -4,13 +4,23 @@ import { Head } from 'nextra/components'
 import { getPageMap } from 'nextra/page-map'
 import 'nextra-theme-docs/style.css'
 import './globals.css'
+import { ThemeRipple } from '../components/theme-ripple'
 
 export const metadata: Metadata = {
   title: {
     template: '%s - Mercatus Liber Docs',
     default: 'Mercatus Liber Docs'
   },
-  description: 'Documentation for Mercatus Liber: architecture and subsystem reference.'
+  description: 'Documentation for Mercatus Liber: architecture and subsystem reference.',
+  metadataBase: new URL('https://mercatus-liber-docs.vercel.app'),
+  openGraph: {
+    type: 'website',
+    siteName: 'Mercatus Liber Docs',
+    title: 'Mercatus Liber Docs',
+    description: 'Documentation for Mercatus Liber: architecture and subsystem reference.',
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Mercatus Liber documentation home page' }]
+  },
+  twitter: { card: 'summary_large_image', images: ['/og.png'] }
 }
 
 // bs-03-docs-site-and-favicon: HSL derived from brand-system.yaml's real hex tokens
@@ -63,7 +73,7 @@ const footer = (
       <a href="https://github.com/mdostal/mercatus-liber/wiki">Wiki</a>
       <a href="https://github.com/mdostal/mercatus-liber/issues">Issues</a>
       <a href="https://commerce.mdostal.com">Live demos</a>
-      <a href="https://tools.mdostal.com">tools.mdostal.com</a>
+      <a href="https://tools.mdostal.com">More tools</a>
     </div>
   </Footer>
 )
@@ -86,14 +96,16 @@ export default async function RootLayout({
           dark: '#1A1A1D'
         }}
       >
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          rel="preload"
+          href="/fonts/public-sans-latin-wght-normal.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
         />
       </Head>
       <body>
+        <ThemeRipple />
         <Layout
           navbar={navbar}
           pageMap={await getPageMap()}
