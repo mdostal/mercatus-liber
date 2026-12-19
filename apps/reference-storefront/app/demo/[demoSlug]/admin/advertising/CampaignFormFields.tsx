@@ -63,7 +63,7 @@ export function CampaignFormFields({ campaign }: { campaign?: Campaign }) {
         </label>
       </p>
       <h2>Creatives</h2>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Fill in as many of the {CREATIVE_SLOTS} creative slots below as this campaign needs (at least one).
         Leave a slot&apos;s headline, body, AND link href all blank to omit it.
       </p>

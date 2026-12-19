@@ -13,3 +13,6 @@ AGENTS.md
 CLAUDE.md
 .vercel
 .env*
+
+# Copied from docs/assets by scripts/sync-content.mjs so the synced README renders its images.
+public/readme-assets/

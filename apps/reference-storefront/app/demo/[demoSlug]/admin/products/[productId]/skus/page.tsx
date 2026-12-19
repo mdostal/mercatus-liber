@@ -51,7 +51,7 @@ export default async function AdminProductSkusPage({
         <Link href={`/demo/${demoSlug}/admin/catalog`}>← Catalog</Link>
       </p>
       <h1>Admin: SKU matrix -- {product.title}</h1>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Identifying attribute keys: {product.identifyingAttributeKeys.join(", ")}
       </p>
 
@@ -93,7 +93,7 @@ export default async function AdminProductSkusPage({
 
       <h2>Add a new combination</h2>
       {error ? (
-        <p style={{ color: "#b91c1c", border: "1px solid #b91c1c", padding: "8px 12px" }}>{error}</p>
+        <p style={{ color: "var(--a-danger, #a13a3a)", border: "1px solid #b91c1c", padding: "8px 12px" }}>{error}</p>
       ) : null}
       <form action={generateSkuComboAction}>
         <input type="hidden" name="demoSlug" value={demoSlug} />

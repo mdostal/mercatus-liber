@@ -23,27 +23,31 @@ export const metadata: Metadata = {
 const navbar = (
   <Navbar
     logo={
-      <b
-        style={{
-          fontFamily: 'var(--x-font-mono)',
-          fontWeight: 600,
-          letterSpacing: '-0.01em'
-        }}
-      >
-        Mercatus Liber <span style={{ opacity: 0.6, fontWeight: 400 }}>Docs</span>
-      </b>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+        <img src="/logo-mark.svg" alt="" width={30} height={21} />
+        <b
+          style={{
+            whiteSpace: 'nowrap',
+            fontFamily: 'var(--x-font-mono)',
+            fontWeight: 600,
+            letterSpacing: '-0.01em'
+          }}
+        >
+          Mercatus Liber <span className="ml-docs-word" style={{ opacity: 0.75, fontWeight: 400 }}>Docs</span>
+        </b>
+      </span>
     }
-    // dw-03 (epic 80): was pointed at a nonexistent org ("mercatus-liber/mercatus-liber",
-    // 404) -- the real repo is mdostal/mercatus-liber.
     projectLink="https://github.com/mdostal/mercatus-liber"
   >
-    {/* dw-03 (epic 80): cross-link out to the real, live GitHub Wiki (FAQ, troubleshooting,
-        decisions log) so every surface reaches every other surface in one click. */}
+    <a className="ml-nav-extra" href="https://commerce.mdostal.com" style={{ fontSize: '0.875rem', fontWeight: 500, whiteSpace: 'nowrap' }}>
+      Live demos
+    </a>
     <a
+      className="ml-nav-extra"
       href="https://github.com/mdostal/mercatus-liber/wiki"
       target="_blank"
       rel="noreferrer"
-      style={{ fontSize: '0.875rem', fontWeight: 500 }}
+      style={{ fontSize: '0.875rem', fontWeight: 500, whiteSpace: 'nowrap' }}
     >
       Wiki
     </a>
@@ -52,11 +56,15 @@ const navbar = (
 
 const footer = (
   <Footer>
-    <span>
-      MIT {new Date().getFullYear()} © Mercatus Liber. {' '}
-      <a href="https://github.com/mdostal/mercatus-liber">Repo</a> {' · '}
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 20px', alignItems: 'center', width: '100%' }}>
+      <span>MIT {new Date().getFullYear()} &copy; Mercatus Liber</span>
+      <a href="https://github.com/mdostal/mercatus-liber">GitHub</a>
+      <a href="https://github.com/mdostal/mercatus-liber/releases">Releases</a>
       <a href="https://github.com/mdostal/mercatus-liber/wiki">Wiki</a>
-    </span>
+      <a href="https://github.com/mdostal/mercatus-liber/issues">Issues</a>
+      <a href="https://commerce.mdostal.com">Live demos</a>
+      <a href="https://tools.mdostal.com">tools.mdostal.com</a>
+    </div>
   </Footer>
 )
 
@@ -71,7 +79,7 @@ export default async function RootLayout({
         color={{
           hue: 246,
           saturation: 48,
-          lightness: { light: 42, dark: 58 }
+          lightness: { light: 42, dark: 72 }
         }}
         backgroundColor={{
           light: '#F3F3F1',
@@ -93,6 +101,7 @@ export default async function RootLayout({
           // real repo is mdostal/mercatus-liber, default branch is master, not main.
           docsRepositoryBase="https://github.com/mdostal/mercatus-liber/tree/master/apps/docs"
           footer={footer}
+          sidebar={{ defaultMenuCollapseLevel: 1, autoCollapse: true }}
         >
           {children}
         </Layout>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StatusBadge } from "../StatusBadge";
 import { notFound } from "next/navigation";
 import { isDemoSlug } from "../../../../../lib/demos";
 import { deactivateRecommendationRuleAction } from "../../../../../lib/actions";
@@ -46,7 +47,9 @@ export default async function AdminRecommendationsPage({ params }: { params: Pro
                   <td>{rule.label}</td>
                   <td>{rule.placement}</td>
                   <td>{rule.targetProductIds.length}</td>
-                  <td>{rule.status}</td>
+                  <td>
+                <StatusBadge status={rule.status} />
+              </td>
                   <td>
                     <Link href={`/demo/${demoSlug}/admin/recommendations/${rule.id}`}>Edit</Link>
                   </td>

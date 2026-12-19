@@ -36,7 +36,7 @@ export default async function AdminCustomizationPage({ params }: { params: Promi
         <Link href={`/demo/${demoSlug}/admin`}>← Admin</Link>
       </p>
       <h1>Admin: Customization</h1>
-      <p style={{ color: "#666" }}>What each choice costs, in cents. Changes apply to the next price a shopper sees. Items already in a cart keep their price.</p>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>What each choice costs, in cents. Changes apply to the next price a shopper sees. Items already in a cart keep their price.</p>
       {rows.length === 0 && <p>No customizable products in this store.</p>}
       {rows.map(({ config, product, rules }) =>
         rules && product ? (

@@ -28,7 +28,7 @@ export default async function AdminCommunityGoalsPage({ params }: { params: Prom
         <Link href={`/demo/${demoSlug}/admin`}>← Admin</Link>
       </p>
       <h1>Admin: Community Goals</h1>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Vote-threshold-gated feature unlocks (e.g. &quot;1000 votes unlocks the live print stream&quot;). A storefront&apos;s own
         progress-bar/liquid-fill UI reads this same vote count and the thresholds below -- this page only manages the data.
       </p>

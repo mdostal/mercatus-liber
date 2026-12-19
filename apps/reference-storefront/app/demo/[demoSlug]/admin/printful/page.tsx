@@ -21,7 +21,7 @@ export default async function PrintfulCatalogPage({ params }: { params: Promise<
       </p>
       <h1>Printful catalog</h1>
       <p style={{ maxWidth: "65ch" }}>Everything Printful can make. Open a product to see its colours, sizes, costs and print areas, and bring it into this store.</p>
-      <CatalogGrid items={printfulGridItems(snapshot, inStore, adminBase)} facets={printfulFacets(snapshot)} caption={snapshotCaption(snapshot, isLivePrintful(services))} />
+      <CatalogGrid items={printfulGridItems(snapshot, inStore, adminBase)} facets={printfulFacets(snapshot)} caption={snapshotCaption(snapshot, isLivePrintful(services))} pageSize={24} />
     </main>
   );
 }

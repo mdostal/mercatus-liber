@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StatusBadge } from "../StatusBadge";
 import { notFound } from "next/navigation";
 import { isDemoSlug } from "../../../../../lib/demos";
 import { deactivateCampaignAction } from "../../../../../lib/actions";
@@ -56,7 +57,9 @@ export default async function AdminAdvertisingPage({ params }: { params: Promise
           {campaigns.map((campaign) => (
             <tr key={campaign.id}>
               <td>{campaign.name}</td>
-              <td>{campaign.status}</td>
+              <td>
+                <StatusBadge status={campaign.status} />
+              </td>
               <td>{formatDateRange(campaign.startsAt, campaign.endsAt)}</td>
               <td>{formatTargeting(campaign.targeting.serviceAreaId, campaign.targeting.pageSlug)}</td>
               <td>{campaign.creatives.length}</td>

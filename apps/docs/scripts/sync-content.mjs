@@ -75,6 +75,21 @@ for (const { from, to } of sources) {
   console.log(`[sync-content] synced ${from} -> ${to}`)
 }
 
+// The repo README references images by repo-relative path (docs/assets/...), which the docs build
+// cannot resolve. Copy those assets into public/readme-assets/ (build output, gitignored) and point
+// the synced page at them so the images render here without waiting on a GitHub raw URL.
+{
+  const assetsSrc = join(repoRoot, 'docs', 'assets')
+  const assetsOut = join(appRoot, 'public', 'readme-assets')
+  rmSync(assetsOut, { recursive: true, force: true })
+  if (existsSync(assetsSrc)) cpSync(assetsSrc, assetsOut, { recursive: true })
+  const readmeOut = join(contentDir, 'readme.md')
+  const fixed = readFileSync(readmeOut, 'utf8')
+    .replace(/(!\[[^\]]*\]\()docs\/assets\//g, '$1/readme-assets/')
+    .replace(/(src=")docs\/assets\//g, '$1/readme-assets/')
+  writeFileSync(readmeOut, fixed)
+}
+
 // Planning corpus: every epic's real `.pHive/epics/<name>/docs/design-discussion.md` is synced
 // into content/planning/<epic-name>.md so the public docs site can render the actual design
 // reasoning behind this project's own work, not just conclusions. Mirrors the docs/subsystems
@@ -140,8 +155,24 @@ export function rewriteRelativeLinks(markdown, repoPath) {
   })
 }
 
+// The index table keeps one short line per package; the full text lives on each package's page.
+function oneLine(text, max = 140) {
+  const first = text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/)[0] ?? ''
+  if (first.length <= max) return first
+  return `${first.slice(0, max).replace(/\s+\S*$/, '')}…`
+}
+
+// Keep the sidebar short: package and planning pages stay reachable (index tables, search, links)
+// but are not listed one by one in the navigation.
+function writeHiddenMeta(dir, files, indexTitle) {
+  const entries = indexTitle ? [`  index: ${JSON.stringify(indexTitle)}`] : []
+  for (const f of files) entries.push(`  ${JSON.stringify(f)}: { display: 'hidden' }`)
+  writeFileSync(join(dir, '_meta.js'), `export default {\n${entries.join(',\n')}\n}\n`)
+}
+
 mkdirSync(packagesOut, { recursive: true })
 const packageRows = []
+const packageFiles = []
 for (const name of readdirSync(packagesDir).sort()) {
   const readme = join(packagesDir, name, 'README.md')
   if (!existsSync(readme)) continue
@@ -149,13 +180,16 @@ for (const name of readdirSync(packagesDir).sort()) {
   const pkgJson = join(packagesDir, name, 'package.json')
   const pkg = existsSync(pkgJson) ? JSON.parse(readFileSync(pkgJson, 'utf8')) : {}
   const banner = `<!-- Synced from packages/${name}/README.md; edit it there. -->\n\n`
+  packageFiles.push(name)
   writeFileSync(join(packagesOut, `${name}.md`), banner + rewriteRelativeLinks(body, `packages/${name}`))
-  packageRows.push(`| [\`${pkg.name ?? name}\`](/packages/${name}) | ${(pkg.description ?? '').replace(/\|/g, '\\|')} |`)
+  packageRows.push(`| [\`${pkg.name ?? name}\`](/packages/${name}) | ${oneLine(pkg.description ?? '').replace(/\|/g, '\\|')} |`)
 }
 writeFileSync(
   join(packagesOut, 'index.md'),
   `# Packages\n\nEvery package in the monorepo, with its own README. They're consumed from the repo for now (not yet on npm); see the [releases](https://github.com/mdostal/mercatus-liber/releases) for packed builds.\n\n| Package | What it does |\n|---|---|\n${packageRows.join('\n')}\n`,
 )
+writeHiddenMeta(packagesOut, packageFiles, 'Packages')
+writeHiddenMeta(planningDir, readdirSync(planningDir).filter((f) => f.endsWith('.md')).map((f) => f.replace(/\.md$/, '')))
 console.log(`[sync-content] synced ${packageRows.length} package README(s) -> ${packagesOut}`)
 
 // Hand-authored, docs-site-only pages (landing page, getting-started, ...) copied in last so

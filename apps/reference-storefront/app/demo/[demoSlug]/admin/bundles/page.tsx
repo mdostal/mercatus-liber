@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StatusBadge } from "../StatusBadge";
 import { notFound } from "next/navigation";
 import { isDemoSlug } from "../../../../../lib/demos";
 import { deactivateBundleAction } from "../../../../../lib/actions";
@@ -44,7 +45,9 @@ export default async function AdminBundlesPage({ params }: { params: Promise<{ d
                   <td>{product?.title ?? bundle.productId}</td>
                   <td>{bundle.title}</td>
                   <td>{bundle.tiers.length}</td>
-                  <td>{bundle.status}</td>
+                  <td>
+                <StatusBadge status={bundle.status} />
+              </td>
                   <td>
                     <Link href={`/demo/${demoSlug}/admin/bundles/${bundle.id}`}>Edit</Link>
                   </td>

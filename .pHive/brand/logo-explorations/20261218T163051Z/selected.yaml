@@ -1,0 +1,12 @@
+# Round 3 exploration (2026-12-18), run during the UI overhaul.
+# Decision: KEEP the existing mark (market stall, Brass Amber #96620B, docs/assets/logo.png).
+# These six candidates (3 directions x 2 variants) are offered as options only; none ships.
+# What did ship: docs/assets/logo-mark.svg, a clean vector redraw of the existing mark so it
+# scales on the landing page, admin, docs site and favicon.
+decision: keep-existing
+shipped_mark: docs/assets/logo-mark.svg
+candidates:
+  - direction-1   # open market stall, front-on, uniform strokes
+  - direction-2   # ML monogram awning
+  - direction-3   # door / key arch
+note: candidate PNGs are gitignored (see .gitignore); prompts.md and contact-sheet.html are kept.

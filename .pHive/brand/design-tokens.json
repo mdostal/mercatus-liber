@@ -1,0 +1,245 @@
+{
+  "$description": "Mercatus Liber design tokens (W3C DTCG format). Values are the ones the landing page (--ml-*), the admin (--a-*) and the docs site actually ship. Source of truth for brand intent: .pHive/brand/brand-system.yaml.",
+  "color": {
+    "brand": {
+      "ledger-indigo": {
+        "$type": "color",
+        "$value": "#4338A0",
+        "$description": "Primary: links, CTAs, focus, active nav"
+      },
+      "garnet": {
+        "$type": "color",
+        "$value": "#A13A3A",
+        "$description": "Secondary: alerts, destructive"
+      },
+      "brass-amber": {
+        "$type": "color",
+        "$value": "#96620B",
+        "$description": "Logo mark only"
+      },
+      "carbon-ink": {
+        "$type": "color",
+        "$value": "#1A1A1D",
+        "$description": "Text on light"
+      },
+      "paper": {
+        "$type": "color",
+        "$value": "#F3F3F1",
+        "$description": "Page background, light"
+      }
+    },
+    "light": {
+      "background": {
+        "$type": "color",
+        "$value": "#F3F3F1"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "#FFFFFF"
+      },
+      "surface-2": {
+        "$type": "color",
+        "$value": "#F8F8F6"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "#1A1A1D"
+      },
+      "text-soft": {
+        "$type": "color",
+        "$value": "#4A4A50"
+      },
+      "text-faint": {
+        "$type": "color",
+        "$value": "#5F5F67"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "#DCDAD6"
+      },
+      "field-border": {
+        "$type": "color",
+        "$value": "#85858D"
+      },
+      "primary": {
+        "$type": "color",
+        "$value": "#4338A0"
+      },
+      "primary-soft": {
+        "$type": "color",
+        "$value": "#ECEAF8"
+      },
+      "danger": {
+        "$type": "color",
+        "$value": "#A13A3A"
+      },
+      "danger-bg": {
+        "$type": "color",
+        "$value": "#FBEEEE"
+      },
+      "ok": {
+        "$type": "color",
+        "$value": "#1F6B3A"
+      },
+      "ok-bg": {
+        "$type": "color",
+        "$value": "#E8F4EC"
+      },
+      "warn": {
+        "$type": "color",
+        "$value": "#7A4B00"
+      },
+      "warn-bg": {
+        "$type": "color",
+        "$value": "#FBF1DC"
+      }
+    },
+    "dark": {
+      "background": {
+        "$type": "color",
+        "$value": "#151518"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "#1F1F24"
+      },
+      "surface-2": {
+        "$type": "color",
+        "$value": "#26262C"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "#F1F1EF"
+      },
+      "text-soft": {
+        "$type": "color",
+        "$value": "#CBCBD1"
+      },
+      "text-faint": {
+        "$type": "color",
+        "$value": "#A9A9B2"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "#3A3A43"
+      },
+      "field-border": {
+        "$type": "color",
+        "$value": "#7C7C86"
+      },
+      "primary": {
+        "$type": "color",
+        "$value": "#5B4FD1"
+      },
+      "link": {
+        "$type": "color",
+        "$value": "#B6AEF7"
+      },
+      "primary-soft": {
+        "$type": "color",
+        "$value": "#2B2850"
+      },
+      "danger": {
+        "$type": "color",
+        "$value": "#F19A9A"
+      },
+      "danger-bg": {
+        "$type": "color",
+        "$value": "#3A2124"
+      },
+      "ok": {
+        "$type": "color",
+        "$value": "#8FD6A6"
+      },
+      "ok-bg": {
+        "$type": "color",
+        "$value": "#1D3025"
+      },
+      "warn": {
+        "$type": "color",
+        "$value": "#F0C36B"
+      },
+      "warn-bg": {
+        "$type": "color",
+        "$value": "#3A2F17"
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "sans": {
+        "$type": "fontFamily",
+        "$value": [
+          "Public Sans",
+          "ui-sans-serif",
+          "system-ui",
+          "sans-serif"
+        ]
+      },
+      "mono": {
+        "$type": "fontFamily",
+        "$value": [
+          "JetBrains Mono",
+          "ui-monospace",
+          "SF Mono",
+          "monospace"
+        ]
+      }
+    }
+  },
+  "radius": {
+    "sm": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "pill": {
+      "$type": "dimension",
+      "$value": "999px"
+    }
+  },
+  "motion": {
+    "fast": {
+      "$type": "duration",
+      "$value": "120ms"
+    },
+    "base": {
+      "$type": "duration",
+      "$value": "220ms"
+    },
+    "enter": {
+      "$type": "duration",
+      "$value": "560ms"
+    },
+    "ease-out": {
+      "$type": "cubicBezier",
+      "$value": [
+        0.2,
+        0.7,
+        0.2,
+        1
+      ]
+    }
+  },
+  "layout": {
+    "content-max": {
+      "$type": "dimension",
+      "$value": "1120px"
+    },
+    "admin-max": {
+      "$type": "dimension",
+      "$value": "1240px"
+    },
+    "admin-sidebar": {
+      "$type": "dimension",
+      "$value": "248px"
+    }
+  }
+}

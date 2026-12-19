@@ -126,7 +126,7 @@ function CandidateCard({
       {isHeroCandidate(candidate) ? (
         <>
           <p style={{ margin: "6px 0" }}>{candidate.headline}</p>
-          {candidate.subheadline ? <p style={{ margin: "6px 0", color: "#666" }}>{candidate.subheadline}</p> : null}
+          {candidate.subheadline ? <p style={{ margin: "6px 0", color: "var(--a-soft, #4a4a50)" }}>{candidate.subheadline}</p> : null}
         </>
       ) : (
         <p style={{ margin: "6px 0" }}>
@@ -138,16 +138,16 @@ function CandidateCard({
         {isPending ? "Applying..." : status.kind === "success" ? "Applied" : "Apply this option"}
       </button>
       {!canMutate ? (
-        <p style={{ color: "#900", fontSize: "0.85em" }}>
+        <p style={{ color: "var(--a-danger, #a13a3a)", fontSize: "0.85em" }}>
           Your admin role doesn&apos;t have mutate permission -- applying is disabled for this session.
         </p>
       ) : null}
       {status.kind === "success" ? (
-        <p style={{ color: "#060", fontSize: "0.9em" }}>
+        <p style={{ color: "var(--a-ok, #1f6b3a)", fontSize: "0.9em" }}>
           Applied. See the <Link href={`/demo/${demoSlug}/admin/content-layout`}>Content &amp; Layout dashboard</Link>.
         </p>
       ) : null}
-      {status.kind === "error" ? <p style={{ color: "#900", fontSize: "0.9em" }}>{status.message}</p> : null}
+      {status.kind === "error" ? <p style={{ color: "var(--a-danger, #a13a3a)", fontSize: "0.9em" }}>{status.message}</p> : null}
     </div>
   );
 }
@@ -174,16 +174,16 @@ function ToolCallSummary({ toolCall, demoSlug, canMutate }: { toolCall: RawToolC
     if (toolCall.isError) {
       const message = (toolCall.result as { error?: string } | undefined)?.error ?? "apply_option was rejected.";
       return (
-        <p style={{ color: "#900", marginTop: 8 }}>
+        <p style={{ color: "var(--a-danger, #a13a3a)", marginTop: 8 }}>
           The copilot tried to apply an option directly and it was rejected: {message}
         </p>
       );
     }
     if (isPendingConfirmationResult(toolCall.result)) {
-      return <p style={{ color: "#666", marginTop: 8 }}>The copilot previewed an option but did not apply it (no confirm:true).</p>;
+      return <p style={{ color: "var(--a-soft, #4a4a50)", marginTop: 8 }}>The copilot previewed an option but did not apply it (no confirm:true).</p>;
     }
     return (
-      <p style={{ color: "#060", marginTop: 8 }}>
+      <p style={{ color: "var(--a-ok, #1f6b3a)", marginTop: 8 }}>
         The copilot applied a change directly. See the <Link href={`/demo/${demoSlug}/admin/content-layout`}>Content &amp; Layout dashboard</Link>.
       </p>
     );
@@ -234,7 +234,7 @@ export function CopilotChat({ demoSlug, canMutate }: { demoSlug: string; canMuta
     <div>
       <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 16 }}>
         {turns.length === 0 ? (
-          <p style={{ color: "#666" }}>
+          <p style={{ color: "var(--a-soft, #4a4a50)" }}>
             No messages yet -- try &ldquo;make the home page hero more seasonal&rdquo; or &ldquo;suggest a different layout
             template for the home page&rdquo;.
           </p>
@@ -244,8 +244,8 @@ export function CopilotChat({ demoSlug, canMutate }: { demoSlug: string; canMuta
             <p>
               <strong>Admin:</strong> {turn.requestText}
             </p>
-            {turn.status === "pending" ? <p style={{ color: "#666" }}>Copilot is thinking...</p> : null}
-            {turn.status === "error" ? <p style={{ color: "#900" }}>{turn.errorMessage}</p> : null}
+            {turn.status === "pending" ? <p style={{ color: "var(--a-soft, #4a4a50)" }}>Copilot is thinking...</p> : null}
+            {turn.status === "error" ? <p style={{ color: "var(--a-danger, #a13a3a)" }}>{turn.errorMessage}</p> : null}
             {turn.status === "done" && turn.response ? (
               <div>
                 <p>

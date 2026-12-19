@@ -35,7 +35,7 @@ export default async function AdminCopilotPage({ params }: { params: Promise<{ d
         <Link href={`/demo/${demoSlug}/admin`}>← Admin</Link>
       </p>
       <h1>Admin: AI Content Copilot</h1>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Describe a content or layout change in plain language. The copilot (
         <code>lib/copilot</code>, a real Anthropic tool-calling loop) proposes 2-3 concrete
         candidate options, and an admin with mutate permission can apply one -- closing the loop
@@ -48,8 +48,8 @@ export default async function AdminCopilotPage({ params }: { params: Promise<{ d
             border: "1px solid #c00",
             borderRadius: 4,
             padding: 12,
-            color: "#900",
-            background: "#fff5f5",
+            color: "var(--a-danger, #a13a3a)",
+            background: "var(--a-danger-bg, #fbeeee)",
           }}
         >
           <p>
@@ -57,7 +57,7 @@ export default async function AdminCopilotPage({ params }: { params: Promise<{ d
             <code>ANTHROPIC_API_KEY</code> (and optionally <code>SANITY_CONTEXT_MCP_TOKEN</code>) to
             enable it.
           </p>
-          <p style={{ color: "#666", fontSize: "0.9em" }}>
+          <p style={{ color: "var(--a-soft, #4a4a50)", fontSize: "0.9em" }}>
             This is the same honest-fallback convention as every other optional adapter in this app
             (see <Link href={`/demo/${demoSlug}/admin/settings`}>Settings</Link>) -- not a broken page,
             and not a fabricated response pretending to be the AI. The rest of the copilot backend
@@ -66,7 +66,7 @@ export default async function AdminCopilotPage({ params }: { params: Promise<{ d
           </p>
         </div>
       ) : !session ? (
-        <p style={{ color: "#900" }}>No admin session -- sign in to use the copilot.</p>
+        <p style={{ color: "var(--a-danger, #a13a3a)" }}>No admin session -- sign in to use the copilot.</p>
       ) : (
         <CopilotChat demoSlug={demoSlug} canMutate={canMutate} />
       )}

@@ -16,7 +16,7 @@ export default async function AdminSettingsPage({ params }: { params: Promise<{ 
         <Link href={`/demo/${demoSlug}/admin`}>← Admin</Link>
       </p>
       <h1>Admin: Settings</h1>
-      <p style={{ color: "#666" }}>
+      <p style={{ color: "var(--a-soft, #4a4a50)" }}>
         Which concrete adapter this running instance actually chose for each swappable
         subsystem, computed fresh from the current environment on every load.
       </p>
