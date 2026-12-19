@@ -1,4 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The demo's lines and their sale windows are fixtures dated around the first week of
+// December 2026, and the line tools read "now" from the clock. Pin the clock (Date only, so
+// timers and async I/O keep working) so these tests do not depend on the day they run.
+const TEST_NOW = new Date("2026-12-01T00:00:00Z");
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(TEST_NOW);
+});
+afterEach(() => vi.useRealTimers());
 
 async function servicesFor(slug: "print-shop" | "northline") {
   for (const key of ["DATABASE_URL", "MONGODB_URL", "MONGODB_URI", "CONVEX_URL", "SQLITE_FILE_PATH", "SANITY_PROJECT_ID"]) vi.stubEnv(key, "");
